@@ -17,7 +17,7 @@ RACINE = Path(__file__).resolve().parent.parent
 BASE = RACINE / "donnees" / "map.sqlite"
 ANCIEN_JSON = RACINE / "site" / "data.json"   # ancien format, lu une seule fois pour la migration
 DUREE_FIL = timedelta(days=30)   # D05 : durée de conservation ; au-delà, l'article est supprimé à la collecte
-DUREE_NOUVEAU = timedelta(hours=48)   # F06 : repère « Nouveau »
+DUREE_NOUVEAU = timedelta(hours=24)   # F06 : repère « Nouveau » (articles ajoutés depuis moins de 24 h)
 
 ZONES = {
     "eur": "Europe",
