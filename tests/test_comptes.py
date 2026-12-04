@@ -25,8 +25,8 @@ def boite(monkeypatch):
     """Remplace l'envoi d'e-mails : les messages sont gardés dans une liste."""
     envoyes = []
 
-    def envoyer(destinataires, sujet, texte):
-        envoyes.extend({"a": d, "sujet": sujet, "texte": texte} for d in destinataires)
+    def envoyer(destinataires, sujet, texte, html_=None):
+        envoyes.extend({"a": d, "sujet": sujet, "texte": texte, "html": html_} for d in destinataires)
         return len(list(destinataires))
     monkeypatch.setattr(courriel, "envoyer", envoyer)
     return envoyes
@@ -203,3 +203,27 @@ def test_page_mentions_publique(chemin, monkeypatch):
     complet = client.get("/mentions")
     assert complet.status_code == 200 and "Jean &lt;Dupont&gt;" in complet.text
     assert "alwaysdata" in complet.text and "partiellement conforme" in complet.text
+
+
+def test_email_html_avec_logo_joint(monkeypatch):
+    messages = []
+
+    class FauxSMTP:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self, context): pass
+        def send_message(self, m): messages.append(m)
+
+    monkeypatch.setattr(courriel.smtplib, "SMTP", FauxSMTP)
+    for nom, valeur in {"SMTP_HOST": "smtp.test", "SMTP_FROM": "MAP <map@test.fr>", "SMTP_USER": ""}.items():
+        monkeypatch.setenv(nom, valeur)
+    corps = courriel.synthese_html("Intro <b>.\n## Asie\n- [Conflits et défense] Manœuvres <script>.")
+    assert "<script>" not in corps and "&lt;script&gt;" in corps and "CONFLITS" not in corps   # tout est échappé
+    courriel.envoyer(["a@ecole.test"], "Sujet", "Texte brut", courriel.gabarit("Titre", corps, ("Voir", "https://map.test")))
+    m = messages[0]
+    assert m.is_multipart() and m.get_body(("plain",)).get_content().strip() == "Texte brut"
+    html_ = m.get_body(("html",)).get_content()
+    assert "cid:logo-eae" in html_ and "Manœuvres" in html_ and 'href="https://map.test"' in html_
+    images = [p for p in m.walk() if p.get_content_type() == "image/png"]
+    assert len(images) == 1 and images[0]["Content-ID"] == "<logo-eae>"

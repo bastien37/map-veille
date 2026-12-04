@@ -16,6 +16,7 @@ Lancer à la main :
     uv run collecteur/synthese.py --jour 2026-12-03 --forcer   # refait la synthèse d'un jour précis
 """
 import argparse
+import html
 import json
 import re
 import os
@@ -244,9 +245,13 @@ def _envoyer(cx, colonne: str, texte: str, sujet: str, pied: str) -> int:
         if not partie:
             continue   # rien sur ses zones et thèmes cette fois-ci
         choix = " (zones et thèmes choisis dans « Mon compte »)" if u["zones"] or u["themes"] else ""
+        html_ = courriel.gabarit(
+            sujet.removeprefix("MAP – "), courriel.synthese_html(partie), ("Voir le fil complet", url),
+            f"{html.escape(pied)}{html.escape(choix)}<br>Pour modifier ou arrêter ces e-mails : "
+            f'<a href="{html.escape(url)}" style="color:#000091">MAP</a>, menu « Mon compte ».')
         envoyes += courriel.envoyer([u["email"]], sujet,
                                     f"{partie}\n\n—\n{pied}{choix}\nFil complet et articles : {url}\n"
-                                    f"Pour modifier ou arrêter ces e-mails : {url}, menu « Mon compte ».")
+                                    f"Pour modifier ou arrêter ces e-mails : {url}, menu « Mon compte ».", html_)
     return envoyes
 
 

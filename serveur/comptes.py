@@ -246,7 +246,12 @@ def _envoyer_confirmation(cx, u, taches: BackgroundTasks):
     lien = f"{url_site()}/api/compte/confirmer?jeton={creer_jeton(cx, u['id'], 'confirmation')}"
     taches.add_task(courriel.envoyer, [u["email"]], "MAP – Confirmez votre adresse",
                      f"Bonjour,\n\nPour activer votre compte MAP, ouvrez ce lien (valable 24 h) :\n{lien}\n\n"
-                     "Si vous n'avez pas demandé de compte, ignorez ce message.")
+                     "Si vous n'avez pas demandé de compte, ignorez ce message.",
+                     courriel.gabarit("Confirmez votre adresse",
+                                      "<p>Bonjour,</p><p>Pour activer votre compte MAP, confirmez votre adresse. "
+                                      "Le lien est valable 24 heures.</p>",
+                                      ("Activer mon compte", lien),
+                                      "Si vous n'avez pas demandé de compte, ignorez ce message : aucun compte ne sera activé."))
 
 
 @routeur.post("/api/compte/inscription", tags=["compte"], summary="Créer un compte (confirmation par e-mail)")
@@ -321,7 +326,12 @@ def oubli(saisie: Adresse, taches: BackgroundTasks, cx=Depends(connexion_ecritur
         lien = f"{url_site()}/connexion?jeton={creer_jeton(cx, u['id'], 'reinitialisation')}"
         taches.add_task(courriel.envoyer, [email], "MAP – Nouveau mot de passe",
                          f"Bonjour,\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable 1 h) :\n{lien}\n\n"
-                         "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.")
+                         "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.",
+                         courriel.gabarit("Choisir un nouveau mot de passe",
+                                          "<p>Bonjour,</p><p>Vous avez demandé à changer votre mot de passe MAP. "
+                                          "Le lien est valable 1 heure.</p>",
+                                          ("Choisir un nouveau mot de passe", lien),
+                                          "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas."))
     return {"message": f"Si un compte existe pour {email}, un e-mail avec un lien vient de lui être envoyé."}
 
 

@@ -138,7 +138,7 @@ def test_semaine_precedente():
 def test_diffusion_personnalisee_et_hebdo(base_test, monkeypatch):
     import courriel
     envoyes = []
-    monkeypatch.setattr(courriel, "envoyer", lambda d, s, t: envoyes.append((d[0], s, t)) or 1)
+    monkeypatch.setattr(courriel, "envoyer", lambda d, s, t, h=None: envoyes.append((d[0], s, t)) or 1)
     faux = []
     faux_albert(faux, monkeypatch)
     monkeypatch.setattr(synthese, "discuter", lambda cle, d: TEXTE)
