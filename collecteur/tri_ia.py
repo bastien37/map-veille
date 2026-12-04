@@ -13,6 +13,7 @@ import argparse
 import json
 import os
 import re
+import time
 from datetime import datetime, timedelta, timezone
 
 import base
@@ -20,6 +21,8 @@ import synthese   # appel à l'API Albert (discuter, choisir_modele)
 
 LOT = 40            # titres par appel
 MAX_PAR_PASSAGE = 200
+DUREE_MAX = 300     # secondes : au-delà, plus de nouveau lot ; la suite attend la collecte suivante
+                    # (la collecte, synthèse comprise, doit tenir dans le délai de l'administration)
 HORS_SUJET = "hors_sujet"
 
 CONSIGNES = """Tu classes des titres d'actualité pour un outil de veille internationale d'élèves officiers.
@@ -86,9 +89,14 @@ def analyser(cx, maintenant: datetime, cle: str = None) -> tuple:
            ORDER BY (zone IS NULL OR theme IS NULL) DESC, ajout DESC LIMIT ?""", (depuis, MAX_PAR_PASSAGE))]
     if not articles:
         return 0, 0
-    modele = synthese.choisir_modele(cle)
+    # un modèle rapide suffit pour classer : ALBERT_MODELE_TRI, sinon le même que pour la synthèse
+    modele = os.environ.get("ALBERT_MODELE_TRI") or synthese.choisir_modele(cle)
+    debut = time.monotonic()
     n_pays = n_prop = 0
     for i in range(0, len(articles), LOT):
+        if i and time.monotonic() - debut > DUREE_MAX:   # toujours au moins un lot : le tri avance à chaque collecte
+            print(f"Tri Albert : temps écoulé, {len(articles) - i} articles reportés à la prochaine collecte.")
+            break
         lot = articles[i:i + LOT]
         resultats = classer_lot(lot, cle, modele)
         for a in lot:

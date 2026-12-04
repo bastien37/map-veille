@@ -108,6 +108,8 @@ Après chaque collecte (si `ALBERT_API_KEY` est définie), `collecteur/tri_ia.py
 - Article déjà classé par les mots-clés : seul le **pays** est enregistré (il sert à la carte par pays).
 - Article **à trier** : la zone et le thème d'Albert sont une **proposition**, jamais publiée sans validation. Dans l'onglet « À trier », la proposition est présélectionnée (« proposé par Albert ») : on vérifie et on clique sur « Classer », ou « Valider les N propositions d'Albert » pour tout classer d'un coup. Les articles jugés hors du champ de MAP (sport, culture, politique française) sont marqués « hors sujet selon Albert » et peuvent être masqués d'un clic.
 - GDACS et ReliefWeb donnent eux-mêmes le pays : il est repris tel quel.
+- Le tri s'arrête au bout de 5 minutes par collecte (les articles restants passent à la collecte suivante), pour que la synthèse ait toujours le temps de se faire. `ALBERT_MODELE_TRI` permet d'utiliser un modèle plus rapide pour le tri que pour la synthèse.
+- Le journal de chaque collecte indique la durée de chaque étape (sources, tri, synthèse).
 - À la main : `uv run collecteur/tri_ia.py`.
 
 ## Carte par pays

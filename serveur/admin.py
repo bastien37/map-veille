@@ -252,10 +252,11 @@ def _executer_collecte(hors_ligne: bool):
         commande.append("--hors-ligne")
     try:
         p = subprocess.run(commande, capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=900, cwd=RACINE)
+                           errors="replace", timeout=1800, cwd=RACINE)
         _collecte.update(code=p.returncode, sortie=(p.stdout + p.stderr).strip())
-    except subprocess.TimeoutExpired:
-        _collecte.update(code=-1, sortie="Collecte interrompue : plus de 15 minutes.")
+    except subprocess.TimeoutExpired as e:   # garde ce que la collecte avait déjà écrit, pour voir où elle bloquait
+        deja = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        _collecte.update(code=-1, sortie=(deja.strip() + "\n\nCollecte interrompue : plus de 30 minutes.").strip())
     finally:
         _collecte.update(en_cours=False, fin=base.maintenant_utc().isoformat())
         _verrou.release()

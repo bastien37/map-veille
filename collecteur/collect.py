@@ -281,6 +281,11 @@ def trier(a: dict, ref: dict) -> dict:
     return a
 
 
+def duree(depuis: float) -> str:
+    s = int(time.monotonic() - depuis)
+    return f"{s // 60} min {s % 60:02d} s"
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Collecte et tri des actualités pour MAP")
     ap.add_argument("--hors-ligne", action="store_true", help="utilise les fichiers de test au lieu des API")
@@ -304,6 +309,7 @@ def main(argv=None):
         print(f"Suppression : {supprimes} articles publiés il y a plus de 30 jours.")
 
     # 1-2. Sources et collecte
+    chrono = time.monotonic()
     bruts = []
     if args.fichiers:
         for f in args.fichiers:
@@ -324,6 +330,7 @@ def main(argv=None):
                 base.noter_source(cx, collecte, s["nom"], False, 0, str(e))
                 print(f"[erreur] {s['nom']} : {e}")
 
+    print(f"Sources lues en {duree(chrono)}.")
     # 3. Tri, puis 4. stockage dans la base
     compte = {"nouveau": 0, "maj": 0, "inchange": 0, "doublon": 0, "ancien": 0}
     for a in bruts:
@@ -338,13 +345,16 @@ def main(argv=None):
     # 5. Albert : pays des nouveaux articles, propositions pour les articles à trier, puis synthèses
     if os.environ.get("ALBERT_API_KEY") and not args.hors_ligne:
         try:
+            chrono = time.monotonic()
             n_pays, n_prop = tri_ia.analyser(cx, MAINTENANT)
-            print(f"Tri Albert : {n_pays} articles situés par pays, {n_prop} propositions de classement à valider.")
+            print(f"Tri Albert : {n_pays} articles situés par pays, {n_prop} propositions de classement à valider "
+                  f"({duree(chrono)}).")
         except Exception as e:   # sans tri par l'IA, la collecte et la synthèse continuent
             print(f"[erreur] Tri Albert : {e}")
         try:
+            chrono = time.monotonic()
             for jour, n in synthese.generer(cx, MAINTENANT):
-                print(f"Synthèse Albert du {jour} : {n} articles résumés.")
+                print(f"Synthèse Albert du {jour} : {n} articles résumés ({duree(chrono)}).")
                 print(f"Synthèse envoyée par e-mail à {synthese.diffuser(cx, jour)} abonné(s).")
             hebdo = synthese.generer_hebdo(cx, MAINTENANT)   # le lundi (ou au premier passage suivant)
             if hebdo:

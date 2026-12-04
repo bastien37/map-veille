@@ -82,3 +82,13 @@ def test_lire_reponse():
     assert tri_ia.lire_reponse('Voici : [{"n": 1}]') == [{"n": 1}]
     with pytest.raises(ValueError):
         tri_ia.lire_reponse("désolé")
+
+
+def test_tri_limite_dans_le_temps(chemin, monkeypatch):
+    monkeypatch.setattr(tri_ia, "LOT", 1)          # un article par lot
+    monkeypatch.setattr(tri_ia, "DUREE_MAX", -1)   # temps déjà écoulé après le premier lot
+    cx = base.ouvrir(chemin)
+    tri_ia.analyser(cx, base.maintenant_utc(), cle="x")
+    assert len(APPELS) == 1   # les autres lots attendent la collecte suivante
+    assert cx.execute("SELECT COUNT(*) FROM articles WHERE ia_zone IS NULL").fetchone()[0] == 2
+    cx.close()
