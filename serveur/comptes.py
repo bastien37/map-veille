@@ -19,8 +19,8 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
 import base
@@ -222,15 +222,16 @@ class Reinitialisation(BaseModel):
     mot_de_passe: str
 
 
-def _envoyer_confirmation(cx, u):
+def _envoyer_confirmation(cx, u, taches: BackgroundTasks):
+    # envoi en tâche de fond : ne ralentit pas la réponse et ne révèle pas l'existence d'un compte par le délai
     lien = f"{url_site()}/api/compte/confirmer?jeton={creer_jeton(cx, u['id'], 'confirmation')}"
-    courriel.envoyer([u["email"]], "MAP – Confirmez votre adresse",
+    taches.add_task(courriel.envoyer, [u["email"]], "MAP – Confirmez votre adresse",
                      f"Bonjour,\n\nPour activer votre compte MAP, ouvrez ce lien (valable 24 h) :\n{lien}\n\n"
                      "Si vous n'avez pas demandé de compte, ignorez ce message.")
 
 
 @routeur.post("/api/compte/inscription", tags=["compte"], summary="Créer un compte (confirmation par e-mail)")
-def inscription(saisie: Identifiants, cx=Depends(connexion_ecriture)):
+def inscription(saisie: Identifiants, taches: BackgroundTasks, cx=Depends(connexion_ecriture)):
     email = normaliser_email(saisie.email)
     if not autorisee(cx, email):
         d = domaines()
@@ -249,7 +250,7 @@ def inscription(saisie: Identifiants, cx=Depends(connexion_ecriture)):
         cx.execute("INSERT INTO utilisateurs (email, mdp_hash, cree) VALUES (?, ?, ?)",
                    (email, hacher_mdp(saisie.mot_de_passe), _iso()))
     cx.commit()
-    _envoyer_confirmation(cx, cx.execute("SELECT * FROM utilisateurs WHERE email = ?", (email,)).fetchone())
+    _envoyer_confirmation(cx, cx.execute("SELECT * FROM utilisateurs WHERE email = ?", (email,)).fetchone(), taches)
     return message
 
 
@@ -265,7 +266,8 @@ def confirmer(request: Request, jeton: str = "", cx=Depends(connexion_ecriture))
 
 
 @routeur.post("/api/compte/connexion", tags=["compte"], summary="Se connecter")
-def connexion(saisie: Identifiants, request: Request, response: Response, cx=Depends(connexion_ecriture)):
+def connexion(saisie: Identifiants, request: Request, response: Response, taches: BackgroundTasks,
+              cx=Depends(connexion_ecriture)):
     email = (saisie.email or "").strip().lower()
     if _trop_d_echecs(email):
         raise HTTPException(429, "Trop d'essais. Réessayez dans 15 minutes ou utilisez « Mot de passe oublié ».")
@@ -276,8 +278,10 @@ def connexion(saisie: Identifiants, request: Request, response: Response, cx=Dep
     if not autorisee(cx, email):
         raise HTTPException(403, "Cette adresse n'a plus accès à MAP. Contactez un administrateur.")
     if not u["confirme"]:
-        _envoyer_confirmation(cx, u)
-        raise HTTPException(403, "Adresse pas encore confirmée : un nouvel e-mail de confirmation vient d'être envoyé.")
+        _envoyer_confirmation(cx, u, taches)
+        # réponse construite à la main : une HTTPException annulerait la tâche de fond (l'e-mail ne partirait pas)
+        return JSONResponse({"detail": "Adresse pas encore confirmée : un nouvel e-mail de confirmation vient "
+                                       "d'être envoyé."}, status_code=403, background=taches)
     ouvrir_session(cx, request, response, u["id"])
     return {"email": u["email"], "admin": est_admin(u)}
 
@@ -291,12 +295,12 @@ def deconnexion(request: Request, response: Response, cx=Depends(connexion_ecrit
 
 
 @routeur.post("/api/compte/oubli", tags=["compte"], summary="Recevoir un lien pour changer de mot de passe")
-def oubli(saisie: Adresse, cx=Depends(connexion_ecriture)):
+def oubli(saisie: Adresse, taches: BackgroundTasks, cx=Depends(connexion_ecriture)):
     email = normaliser_email(saisie.email)
     u = cx.execute("SELECT * FROM utilisateurs WHERE email = ?", (email,)).fetchone()
     if u and autorisee(cx, email):
         lien = f"{url_site()}/connexion?jeton={creer_jeton(cx, u['id'], 'reinitialisation')}"
-        courriel.envoyer([email], "MAP – Nouveau mot de passe",
+        taches.add_task(courriel.envoyer, [email], "MAP – Nouveau mot de passe",
                          f"Bonjour,\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable 1 h) :\n{lien}\n\n"
                          "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.")
     return {"message": f"Si un compte existe pour {email}, un e-mail avec un lien vient de lui être envoyé."}

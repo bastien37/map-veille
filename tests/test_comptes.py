@@ -135,3 +135,43 @@ def test_synthese_envoyee_aux_abonnes(chemin, boite):
     assert {m["a"] for m in boite} == {"a@ecole.test", "c@ecole.test"}
     assert "04/12/2026" in boite[0]["sujet"] and "https://map.exemple" in boite[0]["texte"]
     cx.close()
+
+
+def test_envoi_smtp_comme_petit_bout(monkeypatch):
+    """STARTTLS sur le port 587, sans authentification, avec Message-ID ; une erreur SMTP ne remonte pas."""
+    journal = []
+
+    class FauxSMTP:
+        def __init__(self, hote, port, timeout):
+            journal.append(("connexion", hote, port))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def starttls(self, context):
+            journal.append(("starttls",))
+
+        def login(self, *a):
+            journal.append(("login",))
+
+        def send_message(self, m):
+            journal.append(("envoi", m["To"], m["From"], m["Message-ID"]))
+
+    monkeypatch.setattr(courriel.smtplib, "SMTP", FauxSMTP)
+    for nom, valeur in {"SMTP_HOST": "smtp-map.alwaysdata.net", "SMTP_FROM": "MAP <ne-pas-repondre@map.alwaysdata.net>",
+                        "SMTP_PORT": "", "SMTP_SECURITY": "", "SMTP_USER": ""}.items():
+        monkeypatch.setenv(nom, valeur)
+    assert courriel.envoyer(["a@ecole.test", "b@ecole.test"], "Sujet", "Texte") == 2
+    assert journal[0] == ("connexion", "smtp-map.alwaysdata.net", 587) and journal[1] == ("starttls",)
+    assert ("login",) not in journal
+    envoi = journal[2]
+    assert envoi[1] == "a@ecole.test" and envoi[2] == "MAP <ne-pas-repondre@map.alwaysdata.net>"
+    assert envoi[3].endswith("@map.alwaysdata.net>")
+
+    def panne(*a, **k):
+        raise OSError("connexion refusée")
+    monkeypatch.setattr(courriel.smtplib, "SMTP", panne)
+    assert courriel.envoyer(["a@ecole.test"], "Sujet", "Texte") == 0   # noté dans les journaux, pas d'exception
