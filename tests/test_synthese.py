@@ -33,19 +33,45 @@ def base_test(tmp_path):
     return chemin
 
 
-def faux_albert(appels):
+def faux_albert(appels, monkeypatch):
     def appeler(chemin, cle, donnees=None):
         appels.append((chemin, donnees))
-        if chemin == "models":
-            return {"data": [{"id": "embed", "type": "text-embeddings-inference"},
-                             {"id": "modele-chat", "type": "text-generation"}]}
-        return {"choices": [{"message": {"content": "À retenir.\n## Asie\n- Un fait."}}]}
-    return appeler
+        return {"data": [{"id": "embed", "type": "text-embeddings-inference"},
+                         {"id": "modele-chat", "type": "text-generation"}]}
+
+    def discuter(cle, donnees):
+        appels.append(("chat/completions", donnees))
+        return "À retenir.\n## Asie\n- Un fait."
+    monkeypatch.setattr(synthese, "appeler", appeler)
+    monkeypatch.setattr(synthese, "discuter", discuter)
+
+
+class FauxFlux:
+    """Réponse HTTP en streaming (server-sent events), comme celle d'Albert."""
+    def __init__(self, lignes):
+        self.lignes = [l.encode() for l in lignes]
+
+    def __iter__(self):
+        return iter(self.lignes)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_discuter_reassemble_le_flux(monkeypatch):
+    lignes = ['data: {"choices":[{"delta":{"role":"assistant"}}]}\n', "\n",
+              'data: {"choices":[{"delta":{"content":"Bon"}}]}\n', ": ping\n",
+              'data: {"choices":[{"delta":{"content":"jour"}}]}\n', "data: [DONE]\n"]
+    monkeypatch.setattr(synthese.urllib.request, "urlopen", lambda req, timeout: FauxFlux(lignes))
+    assert synthese.discuter("x", {"model": "m", "messages": []}) == "Bonjour"
 
 
 def test_generer_puis_ignorer_si_fil_inchange(base_test, monkeypatch):
     appels = []
-    monkeypatch.setattr(synthese, "appeler", faux_albert(appels))
+    faux_albert(appels, monkeypatch)
     cx = base.ouvrir(base_test)
     jour, maintenant = JOUR, MAINTENANT
 

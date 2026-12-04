@@ -51,10 +51,41 @@ def appeler(chemin: str, cle: str, donnees: dict = None) -> dict:
         raise RuntimeError(f"Albert {chemin} : HTTP {e.code} {e.read()[:300].decode(errors='replace')}") from None
 
 
+def discuter(cle: str, donnees: dict) -> str:
+    """POST /chat/completions en streaming : le texte arrive au fil de la rédaction, donc un modèle
+    lent ne fait plus expirer la connexion (le délai s'applique entre deux morceaux, pas au total)."""
+    req = urllib.request.Request(
+        f"{URL}/chat/completions", data=json.dumps({**donnees, "stream": True}).encode(),
+        headers={"Authorization": f"Bearer {cle}", "Content-Type": "application/json",
+                 "Accept": "text/event-stream"})
+    morceaux = []
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            for ligne in r:
+                ligne = ligne.decode("utf-8").strip()
+                if not ligne.startswith("data:"):
+                    continue
+                contenu = ligne[5:].strip()
+                if contenu == "[DONE]":
+                    break
+                for choix in json.loads(contenu).get("choices", []):
+                    morceaux.append((choix.get("delta") or {}).get("content") or "")
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Albert chat/completions : HTTP {e.code} {e.read()[:300].decode(errors='replace')}") from None
+    except TimeoutError:
+        raise RuntimeError("Albert ne répond plus depuis 2 minutes. Essayez un autre modèle "
+                           "(liste : uv run collecteur/synthese.py --modeles, puis $env:ALBERT_MODELE=\"...\").") from None
+    return "".join(morceaux)
+
+
+def modeles_disponibles(cle: str):
+    return [m["id"] for m in appeler("models", cle)["data"] if m.get("type") == "text-generation"]
+
+
 def choisir_modele(cle: str) -> str:
     if os.environ.get("ALBERT_MODELE"):
         return os.environ["ALBERT_MODELE"]
-    modeles = [m["id"] for m in appeler("models", cle)["data"] if m.get("type") == "text-generation"]
+    modeles = modeles_disponibles(cle)
     if not modeles:
         raise RuntimeError("Albert ne propose aucun modèle « text-generation ».")
     return modeles[0]
@@ -73,15 +104,14 @@ def articles_du_jour(cx, jour: str):
 
 def rediger(jour: str, lignes, cle: str, modele: str) -> str:
     liste = "\n".join(f"- [{a['zone']} | {a['theme']}] {a['titre']} ({a['source']})" for a in lignes)
-    rep = appeler("chat/completions", cle, {
+    texte = discuter(cle, {
         "model": modele,
         "temperature": 0.2,
         "messages": [
             {"role": "system", "content": CONSIGNES.format(jour=jour)},
             {"role": "user", "content": f"Titres du {jour} :\n{liste}"},
         ],
-    })
-    texte = (rep["choices"][0]["message"].get("content") or "").strip()
+    }).strip()
     if not texte:
         raise RuntimeError("Albert a renvoyé une réponse vide.")
     return texte
@@ -102,7 +132,9 @@ def generer(cx, maintenant: datetime, cle: str = None, jours=None, forcer: bool 
         deja = cx.execute("SELECT nb_articles FROM syntheses WHERE jour = ?", (jour,)).fetchone()
         if deja and deja[0] == nb and not forcer:
             continue   # rien de nouveau ce jour-là : on n'appelle pas l'IA
-        modele = modele or choisir_modele(cle)
+        if not modele:
+            modele = choisir_modele(cle)
+            print(f"Modèle Albert : {modele}")
         texte = rediger(jour, lignes, cle, modele)
         cx.execute("INSERT OR REPLACE INTO syntheses VALUES (?, ?, ?, ?, ?)",
                    (jour, texte, modele, nb, maintenant.isoformat()))
@@ -116,7 +148,13 @@ def main(argv=None):
     ap.add_argument("--jour", action="append", help="jour AAAA-MM-JJ (répétable ; défaut : aujourd'hui et hier)")
     ap.add_argument("--forcer", action="store_true", help="refait la synthèse même si le fil n'a pas changé")
     ap.add_argument("--base", default=str(base.BASE), help="base SQLite (défaut : donnees/map.sqlite)")
+    ap.add_argument("--modeles", action="store_true", help="liste les modèles de chat proposés par Albert, puis s'arrête")
     args = ap.parse_args(argv)
+    if args.modeles:
+        cle = os.environ.get("ALBERT_API_KEY") or ap.error("variable d'environnement ALBERT_API_KEY absente")
+        print("\n".join(modeles_disponibles(cle)))
+        print("Pour en choisir un : $env:ALBERT_MODELE = \"nom-du-modele\" (PowerShell)")
+        return
     cx = base.ouvrir(args.base)
     try:
         faits = generer(cx, datetime.now(timezone.utc).replace(microsecond=0), jours=args.jour, forcer=args.forcer)

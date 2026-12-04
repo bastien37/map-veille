@@ -340,6 +340,8 @@ def main(argv=None):
                 print(f"Synthèse Albert du {jour} : {n} articles résumés.")
         except Exception as e:   # l'IA en panne ne doit pas faire échouer la collecte
             print(f"[erreur] Synthèse Albert : {e}")
+    elif not args.hors_ligne:
+        print("Synthèse Albert non faite : variable d'environnement ALBERT_API_KEY absente.")
     a_trier = cx.execute("SELECT COUNT(*) FROM a_trier").fetchone()[0]
     total = cx.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
     cx.close()
