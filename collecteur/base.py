@@ -35,8 +35,9 @@ THEMES = {
     "cli": "Climat et catastrophes naturelles",
 }
 
-VERSION_SCHEMA = 6   # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
-                     # v6 : comptes utilisateurs (utilisateurs, adresses_autorisees, sessions, jetons, visites)
+VERSION_SCHEMA = 7   # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
+                     # v6 : comptes utilisateurs (utilisateurs, adresses_autorisees, sessions, jetons, visites) ;
+                     # v7 : syntheses_hebdo, préférences d'e-mail, pays et propositions de tri par Albert
 
 TYPES_SOURCES = {
     "rss": "Flux RSS / Atom",
@@ -149,6 +150,14 @@ CREATE TABLE IF NOT EXISTS visites (                 -- statistiques de fréquen
     date            TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_visites_date ON visites(date);
+CREATE TABLE IF NOT EXISTS syntheses_hebdo (
+    semaine      TEXT PRIMARY KEY,               -- AAAA-Wss (semaine ISO, du lundi au dimanche, UTC)
+    debut        TEXT NOT NULL,                  -- AAAA-MM-JJ du lundi
+    texte        TEXT NOT NULL,
+    modele       TEXT NOT NULL,
+    nb_articles  INTEGER NOT NULL,
+    cree         TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS syntheses (
     jour         TEXT PRIMARY KEY,               -- AAAA-MM-JJ (jour UTC de la synthèse des nouveaux articles)
     texte        TEXT NOT NULL,                  -- synthèse rédigée par l'API Albert
@@ -171,6 +180,16 @@ CREATE VIEW a_trier AS
     SELECT * FROM articles WHERE (zone IS NULL OR theme IS NULL) AND masque = 0;
 """
 
+
+# v7 : colonnes ajoutées aux tables existantes (les bases neuves les reçoivent aussi par ce biais)
+COLONNES_V7 = [
+    ("articles", "pays", "TEXT"),                  # code ISO 3166-1 alpha-3, si connu
+    ("articles", "ia_zone", "TEXT"),               # proposition de classement par Albert (à valider)
+    ("articles", "ia_theme", "TEXT"),
+    ("utilisateurs", "recoit_hebdo", "INTEGER NOT NULL DEFAULT 0"),
+    ("utilisateurs", "zones", "TEXT NOT NULL DEFAULT ''"),     # codes séparés par des virgules ; vide = toutes
+    ("utilisateurs", "themes", "TEXT NOT NULL DEFAULT ''"),
+]
 
 ATTENTE_VERROU = 30   # secondes d'attente si un autre programme écrit dans la base
 
@@ -202,6 +221,9 @@ def ouvrir(chemin=BASE, multi_thread: bool = False) -> sqlite3.Connection:
                            "CHECK (masque IN (0, 1))")
             if "nb_supprimes" not in {r["name"] for r in cx.execute("PRAGMA table_info(collectes)")}:
                 cx.execute("ALTER TABLE collectes ADD COLUMN nb_supprimes INTEGER NOT NULL DEFAULT 0")   # v4
+            for table, colonne, definition in COLONNES_V7:
+                if colonne not in {r["name"] for r in cx.execute(f"PRAGMA table_info({table})")}:
+                    cx.execute(f"ALTER TABLE {table} ADD COLUMN {colonne} {definition}")
             for instruction in _instructions(VUES):
                 cx.execute(instruction)
             if not cx.execute("SELECT 1 FROM sources LIMIT 1").fetchone():   # migration vers v3
@@ -267,6 +289,7 @@ def purger(cx, maintenant: datetime, collecte_id: int = None) -> int:
     cx.execute("DELETE FROM sessions WHERE expire < ?", (maintenant.isoformat(),))
     cx.execute("DELETE FROM jetons WHERE expire < ?", (maintenant.isoformat(),))
     cx.execute("DELETE FROM visites WHERE date < ?", ((maintenant - timedelta(days=365)).isoformat(),))
+    cx.execute("DELETE FROM syntheses_hebdo WHERE debut < ?", ((maintenant - timedelta(days=365)).date().isoformat(),))
     if collecte_id is not None:
         cx.execute("UPDATE collectes SET nb_supprimes = ? WHERE id = ?", (n, collecte_id))
     cx.commit()

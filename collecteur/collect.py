@@ -340,6 +340,10 @@ def main(argv=None):
             for jour, n in synthese.generer(cx, MAINTENANT):
                 print(f"Synthèse Albert du {jour} : {n} articles résumés.")
                 print(f"Synthèse envoyée par e-mail à {synthese.diffuser(cx, jour)} abonné(s).")
+            hebdo = synthese.generer_hebdo(cx, MAINTENANT)   # le lundi (ou au premier passage suivant)
+            if hebdo:
+                print(f"Synthèse Albert de la semaine {hebdo[0]} : {hebdo[1]} articles ; "
+                      f"envoyée à {synthese.diffuser_hebdo(cx, hebdo[0])} abonné(s).")
         except Exception as e:   # l'IA en panne ne doit pas faire échouer la collecte
             print(f"[erreur] Synthèse Albert : {e}")
     elif not args.hors_ligne:

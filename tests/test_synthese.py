@@ -97,7 +97,7 @@ def test_route_resume(base_test, monkeypatch):
     monkeypatch.setattr(serveur, "BASE", base_test)
     monkeypatch.setenv("MAP_DOMAINES_AUTORISES", "ecole.test")
     client = connecter(TestClient(serveur.app), base_test, "lecteur@ecole.test")
-    assert client.get("/api/resume").json() == {"jours": [], "synthese": None}
+    assert client.get("/api/resume").json() == {"jours": [], "semaines": [], "synthese": None}
 
     cx = base.ouvrir(base_test)
     cx.execute("INSERT INTO syntheses VALUES ('2026-12-03', 'Texte', 'm', 4, '2026-12-03T06:15:00+00:00')")
@@ -107,3 +107,58 @@ def test_route_resume(base_test, monkeypatch):
     assert r["jours"] == ["2026-12-03"] and r["synthese"]["texte"] == "Texte"
     assert client.get("/api/resume", params={"jour": "2026-12-01"}).status_code == 404
     assert client.get("/api/resume", params={"jour": "hier"}).status_code == 422
+
+
+TEXTE = """La journée est marquée par l'Ukraine.
+
+## Russie et Europe de l'Est
+- [Conflits et défense] Frappes sur Kharkiv.
+- [Économie et énergie] Gazoduc en panne.
+
+## Asie et Indo-Pacifique
+- [Conflits et défense] Manœuvres autour de Taïwan.
+- Un point sans étiquette."""
+
+
+def test_filtrer_par_zone_et_theme():
+    assert synthese.filtrer(TEXTE, [""], [""]) == TEXTE
+    asie = synthese.filtrer(TEXTE, ["asi"], [])
+    assert "Taïwan" in asie and "Kharkiv" not in asie and "La journée" not in asie
+    defense = synthese.filtrer(TEXTE, [], ["def"])
+    assert "Kharkiv" in defense and "Gazoduc" not in defense and "La journée" in defense
+    assert "sans étiquette" in defense   # point sans thème : gardé
+    assert synthese.filtrer(TEXTE, ["afr"], []) is None
+
+
+def test_semaine_precedente():
+    lundi_soir = datetime(2026, 12, 7, 6, 15, tzinfo=timezone.utc)
+    assert synthese.semaine_precedente(lundi_soir)[:2] == ("2026-W49", datetime(2026, 11, 30).date())
+
+
+def test_diffusion_personnalisee_et_hebdo(base_test, monkeypatch):
+    import courriel
+    envoyes = []
+    monkeypatch.setattr(courriel, "envoyer", lambda d, s, t: envoyes.append((d[0], s, t)) or 1)
+    faux = []
+    faux_albert(faux, monkeypatch)
+    monkeypatch.setattr(synthese, "discuter", lambda cle, d: TEXTE)
+    cx = base.ouvrir(base_test)
+    for email, quot, hebdo, zones in (("tout@ecole.test", 1, 1, ""), ("asie@ecole.test", 1, 0, "asi"),
+                                      ("afrique@ecole.test", 1, 0, "afr"), ("non@ecole.test", 0, 0, "")):
+        cx.execute("INSERT INTO utilisateurs (email, mdp_hash, confirme, recoit_synthese, recoit_hebdo, zones, cree) "
+                   "VALUES (?, 'x', 1, ?, ?, ?, '')", (email, quot, hebdo, zones))
+    cx.execute("INSERT INTO syntheses VALUES (?, ?, 'm', 2, '')", (JOUR, TEXTE))
+    cx.commit()
+    assert synthese.diffuser(cx, JOUR) == 2   # « afrique » : rien sur sa zone, pas d'e-mail
+    par_qui = {d: t for d, _, t in envoyes}
+    assert "Kharkiv" in par_qui["tout@ecole.test"] and "Kharkiv" not in par_qui["asie@ecole.test"]
+    # synthèse hebdomadaire : articles ajoutés la semaine dernière
+    lundi_suivant = MAINTENANT + timedelta(days=7 - MAINTENANT.weekday())
+    semaine, nb = synthese.generer_hebdo(cx, lundi_suivant, cle="x")
+    attendu = cx.execute("SELECT COUNT(*) FROM fil WHERE ajout >= ?",
+                         ((lundi_suivant - timedelta(days=7)).date().isoformat(),)).fetchone()[0]
+    assert nb == attendu >= 2 and synthese.generer_hebdo(cx, lundi_suivant, cle="x") is None   # une seule fois
+    envoyes.clear()
+    assert synthese.diffuser_hebdo(cx, semaine) == 1 and envoyes[0][0] == "tout@ecole.test"
+    assert "semaine" in envoyes[0][1]
+    cx.close()

@@ -324,20 +324,39 @@ def reinitialiser(saisie: Reinitialisation, request: Request, response: Response
 # Mon compte
 # ---------------------------------------------------------------------------
 class Preferences(BaseModel):
-    recoit_synthese: bool
+    recoit_synthese: Optional[bool] = None
+    recoit_hebdo: Optional[bool] = None
+    zones: Optional[list[str]] = None      # codes ; liste vide = toutes
+    themes: Optional[list[str]] = None
+
+
+def _compte(u) -> dict:
+    return {"email": u["email"], "admin": est_admin(u), "recoit_synthese": bool(u["recoit_synthese"]),
+            "recoit_hebdo": bool(u["recoit_hebdo"]),
+            "zones": [z for z in u["zones"].split(",") if z], "themes": [t for t in u["themes"].split(",") if t]}
 
 
 @routeur.get("/api/compte", tags=["compte"], summary="Utilisateur connecté (compte aussi la visite)")
 def mon_compte(u=Depends(utilisateur), cx=Depends(connexion_ecriture)):
     noter_visite(cx, u)
-    return {"email": u["email"], "admin": est_admin(u), "recoit_synthese": bool(u["recoit_synthese"])}
+    return _compte(u)
 
 
-@routeur.patch("/api/compte", tags=["compte"], summary="Recevoir ou non la synthèse par e-mail")
+@routeur.patch("/api/compte", tags=["compte"],
+               summary="Synthèses reçues par e-mail (quotidienne, hebdomadaire) et zones/thèmes choisis")
 def preferences(p: Preferences, u=Depends(utilisateur), cx=Depends(connexion_ecriture)):
-    cx.execute("UPDATE utilisateurs SET recoit_synthese = ? WHERE id = ?", (int(p.recoit_synthese), u["id"]))
+    for codes, ref in ((p.zones, base.ZONES), (p.themes, base.THEMES)):
+        if codes and any(c not in ref for c in codes):
+            raise HTTPException(422, f"Code inconnu. Codes valides : {', '.join(ref)}")
+    valeurs = {"recoit_synthese": None if p.recoit_synthese is None else int(p.recoit_synthese),
+               "recoit_hebdo": None if p.recoit_hebdo is None else int(p.recoit_hebdo),
+               "zones": None if p.zones is None else ",".join(p.zones),
+               "themes": None if p.themes is None else ",".join(p.themes)}
+    for colonne, v in valeurs.items():   # noms de colonnes fixes ci-dessus, jamais issus de la requête
+        if v is not None:
+            cx.execute(f"UPDATE utilisateurs SET {colonne} = ? WHERE id = ?", (v, u["id"]))
     cx.commit()
-    return {"email": u["email"], "admin": est_admin(u), "recoit_synthese": p.recoit_synthese}
+    return _compte(cx.execute("SELECT * FROM utilisateurs WHERE id = ?", (u["id"],)).fetchone())
 
 
 # ---------------------------------------------------------------------------

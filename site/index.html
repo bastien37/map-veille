@@ -193,7 +193,7 @@ svg.choix .zone:not(.sel){opacity:.45}
       <div class="fr-tabs">
         <ul class="fr-tabs__list" role="tablist" aria-label="Actualité">
           <li role="presentation"><button id="tab-fil" class="fr-tabs__tab" tabindex="0" role="tab" aria-selected="true" aria-controls="fil">Fil d'actualité</button></li>
-          <li role="presentation"><button id="tab-resume" class="fr-tabs__tab fr-icon-sparkling-2-line fr-tabs__tab--icon-left" tabindex="-1" role="tab" aria-selected="false" aria-controls="panneau-resume">Synthèse du jour</button></li>
+          <li role="presentation"><button id="tab-resume" class="fr-tabs__tab fr-icon-sparkling-2-line fr-tabs__tab--icon-left" tabindex="-1" role="tab" aria-selected="false" aria-controls="panneau-resume">Synthèse</button></li>
         </ul>
 
         <div id="fil" class="fr-tabs__panel fr-tabs__panel--selected" role="tabpanel" aria-labelledby="tab-fil" tabindex="0">
@@ -207,7 +207,7 @@ svg.choix .zone:not(.sel){opacity:.45}
           <div id="sans-resume"><p class="fr-mb-0">Pas encore de synthèse : elle est rédigée par Albert après chaque collecte, si la clé <code>ALBERT_API_KEY</code> est configurée sur le serveur.</p></div>
           <div id="bloc-resume" hidden>
             <div class="fr-select-group">
-              <label class="fr-label" for="jour">Jour</label>
+              <label class="fr-label" for="jour">Synthèse</label>
               <select class="fr-select" id="jour"></select>
             </div>
             <div class="resume" id="resume" aria-live="polite"></div>
@@ -264,12 +264,34 @@ svg.choix .zone:not(.sel){opacity:.45}
           <div class="fr-modal__content">
             <h2 id="modal-compte-titre" class="fr-modal__title">Mon compte</h2>
             <p>Connecté en tant que <strong id="compte-email"></strong></p>
-            <div class="fr-toggle fr-toggle--label-left">
-              <input type="checkbox" class="fr-toggle__input" id="compte-synthese" aria-describedby="compte-synthese-aide">
-              <label class="fr-toggle__label" for="compte-synthese">Recevoir la synthèse par e-mail après chaque collecte</label>
-              <p class="fr-hint-text" id="compte-synthese-aide">Une fois par jour, quand de nouveaux articles ont été résumés par Albert.</p>
-            </div>
-            <p class="fr-text--sm fr-mt-1w" id="compte-message" role="status" aria-live="polite"></p>
+            <form id="form-compte">
+              <fieldset class="fr-fieldset">
+                <legend class="fr-fieldset__legend">Synthèses par e-mail</legend>
+                <div class="fr-fieldset__element">
+                  <div class="fr-toggle fr-toggle--label-left">
+                    <input type="checkbox" class="fr-toggle__input" id="compte-synthese" name="recoit_synthese" aria-describedby="compte-synthese-aide">
+                    <label class="fr-toggle__label" for="compte-synthese">Synthèse quotidienne</label>
+                    <p class="fr-hint-text" id="compte-synthese-aide">Après chaque collecte, quand de nouveaux articles ont été résumés par Albert.</p>
+                  </div>
+                </div>
+                <div class="fr-fieldset__element">
+                  <div class="fr-toggle fr-toggle--label-left">
+                    <input type="checkbox" class="fr-toggle__input" id="compte-hebdo" name="recoit_hebdo" aria-describedby="compte-hebdo-aide">
+                    <label class="fr-toggle__label" for="compte-hebdo">Synthèse de la semaine</label>
+                    <p class="fr-hint-text" id="compte-hebdo-aide">Le lundi, pour la semaine écoulée.</p>
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset class="fr-fieldset" id="compte-zones" aria-describedby="compte-zones-aide">
+                <legend class="fr-fieldset__legend">Zones qui vous intéressent
+                  <span class="fr-hint-text" id="compte-zones-aide">Aucune case cochée : toutes les zones.</span></legend>
+              </fieldset>
+              <fieldset class="fr-fieldset" id="compte-themes">
+                <legend class="fr-fieldset__legend">Thèmes qui vous intéressent
+                  <span class="fr-hint-text">Aucune case cochée : tous les thèmes.</span></legend>
+              </fieldset>
+            </form>
+            <p class="fr-text--sm fr-mt-1w fr-mb-0" id="compte-message" role="status" aria-live="polite"></p>
           </div>
           <div class="fr-modal__footer">
             <ul class="fr-btns-group fr-btns-group--inline-md">
@@ -392,17 +414,29 @@ async function api(chemin, params={}){
 }
 
 // ---------- mon compte ----------
+const cases=(id,nom,liste)=>liste.map(x=>`<div class="fr-fieldset__element fr-fieldset__element--inline"><div class="fr-checkbox-group fr-checkbox-group--sm">
+  <input type="checkbox" id="${nom}-${x.code}" name="${nom}" value="${x.code}"><label class="fr-label" for="${nom}-${x.code}">${esc(x.nom)}</label></div></div>`).join("");
 async function chargerCompte(){
   const c=await api("compte");
-  $("#compte-email").textContent=c.email; $("#compte-synthese").checked=c.recoit_synthese; $("#lien-admin").hidden=!c.admin;
+  if(!$("#compte-zones input")){   // cases créées une seule fois
+    $("#compte-zones").insertAdjacentHTML("beforeend",cases("compte-zones","zones",ZONES));
+    $("#compte-themes").insertAdjacentHTML("beforeend",cases("compte-themes","themes",THEMES));
+  }
+  $("#compte-email").textContent=c.email; $("#lien-admin").hidden=!c.admin;
+  $("#compte-synthese").checked=c.recoit_synthese; $("#compte-hebdo").checked=c.recoit_hebdo;
+  document.querySelectorAll("#form-compte [name=zones]").forEach(x=>x.checked=c.zones.includes(x.value));
+  document.querySelectorAll("#form-compte [name=themes]").forEach(x=>x.checked=c.themes.includes(x.value));
 }
-$("#compte-synthese").addEventListener("change",async e=>{
-  const voulu=e.target.checked;
+$("#form-compte").addEventListener("change",async()=>{   // enregistré à chaque changement, sans bouton
+  const f=$("#form-compte"), coches=n=>[...f.querySelectorAll(`[name=${n}]:checked`)].map(x=>x.value);
   try{
-    const r=await fetch("api/compte",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({recoit_synthese:voulu})});
+    const r=await fetch("api/compte",{method:"PATCH",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({recoit_synthese:$("#compte-synthese").checked,recoit_hebdo:$("#compte-hebdo").checked,zones:coches("zones"),themes:coches("themes")})});
     if(!r.ok)throw new Error("HTTP "+r.status);
-    $("#compte-message").textContent=voulu?"Vous recevrez la synthèse par e-mail.":"Vous ne recevrez plus la synthèse par e-mail.";
-  }catch(err){e.target.checked=!voulu;$("#compte-message").textContent="Échec de l'enregistrement, réessayez."}
+    const c=await r.json(), recus=[c.recoit_synthese&&"quotidienne",c.recoit_hebdo&&"de la semaine"].filter(Boolean);
+    $("#compte-message").textContent=recus.length?`Enregistré : vous recevrez la synthèse ${recus.join(" et la synthèse ")}`+
+      (c.zones.length||c.themes.length?", limitée à vos zones et thèmes.":".") : "Enregistré : vous ne recevez aucune synthèse par e-mail.";
+  }catch(err){$("#compte-message").textContent="Échec de l'enregistrement, réessayez."; chargerCompte().catch(()=>{})}
 });
 $("#deconnexion").addEventListener("click",async()=>{await fetch("api/compte/deconnexion",{method:"POST"});location.href="/connexion"});
 
@@ -540,13 +574,33 @@ async function actualiser(){
   try{
     const [syn,res]=await Promise.all([api("synthese",filtres()),api("articles",{zone:fZone,...filtres(),limite:PAS})]);
     if(n!==requete)return;          // une requête plus récente a été lancée entre-temps
-    dessinerCarte(syn); dessinerFil(res);
+    dessinerCarte(syn); dessinerFil(res); afficherResume();
   }catch(e){ if(n===requete)erreur(e) }
   finally{ $("#list").removeAttribute("aria-busy") }
 }
 
 // ---------- synthèse du jour (rédigée par Albert, stockée en base) ----------
 // Le texte vient d'une IA : tout est échappé, seuls « ## titre » et « - puce » sont mis en forme.
+// Filtre la synthèse sur la zone et le thème choisis (même logique que l'e-mail, collecteur/synthese.py)
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
+function filtrerSynthese(texte,zone,theme){
+  if(!zone&&!theme)return texte;
+  const nz=zone?norm(zNom(zone)):null, nt=theme?norm(tNom(theme)):null;
+  let out=[], garder=!zone, titre=null, points=0;
+  for(const ligne of texte.split("\n")){
+    const l=ligne.trim();
+    if(l.startsWith("#")){const h=norm(l.replace(/^#+\s*/,""));garder=!zone||h.includes(nz)||nz.includes(h);titre=garder?l:null;continue}
+    const puce=/^[-*•]/.test(l);
+    if(titre===null&&!puce){if(!zone&&l)out.push(l);continue}
+    if(!garder)continue;
+    const m=l.match(/^[-*•]\s*\[([^\]]+)\]/);
+    if(nt&&m&&!(norm(m[1]).includes(nt)||nt.includes(norm(m[1]))))continue;
+    if(titre){out.push("",titre);titre=""}
+    out.push(l); points++;
+  }
+  return points?out.join("\n"):null;
+}
+
 function miseEnForme(texte){
   let html="", liste=false;
   for(const brut of texte.split("\n")){
@@ -555,21 +609,41 @@ function miseEnForme(texte){
     if(liste&&!puce){html+="</ul>";liste=false}
     if(!l)continue;
     if(/^#{1,4}\s/.test(l))html+=`<h3 class="fr-h6">${esc(l.replace(/^#+\s*/,""))}</h3>`;
-    else if(puce){if(!liste){html+="<ul>";liste=true}html+=`<li>${esc(l.replace(/^[-*•]\s+/,""))}</li>`}
+    else if(puce){
+      if(!liste){html+="<ul>";liste=true}
+      const m=l.replace(/^[-*•]\s+/,"").match(/^\[([^\]]+)\]\s*(.*)$/);   // « - [Thème] phrase »
+      html+=m?`<li><span class="fr-badge fr-badge--sm fr-badge--no-icon fr-badge--blue-ecume fr-mr-1v">${esc(m[1])}</span>${esc(m[2])}</li>`
+             :`<li>${esc(l.replace(/^[-*•]\s+/,""))}</li>`;
+    }
     else html+=`<p>${esc(l)}</p>`;
   }
   return html+(liste?"</ul>":"");
 }
 
-async function chargerResume(jour){
+let resumeCourant=null;
+const fmtSemaine=d=>{const l=new Date(d+"T12:00:00Z"),f=new Date(l);f.setUTCDate(l.getUTCDate()+6);
+  return `Semaine du ${l.toLocaleDateString("fr-FR",{day:"numeric",month:"short"})} au ${f.toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}`};
+function afficherResume(){
+  const s=resumeCourant; if(!s)return;
+  const texte=filtrerSynthese(s.texte,fZone,fTheme), filtre=[fZone&&zNom(fZone),fTheme&&tNom(fTheme)].filter(Boolean).join(" · ");
+  $("#resume").innerHTML=(filtre?`<p class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon">Filtrée : ${esc(filtre)}</p>`:"")+
+    (texte?miseEnForme(texte):`<p>Rien sur ${esc(filtre)} dans cette synthèse.</p>`);
+  $("#resume-info").textContent=`${s.nb_articles} ${s.type==="semaine"?"articles de la semaine":"nouveaux articles"} résumés par ${s.modele}, le ${fmtH(s.cree)}.`;
+}
+async function chargerResume(valeur){
   try{
-    const r=await api("resume",{jour});
+    const [type,cle]=(valeur||":").split(":");
+    const r=await api("resume",type==="s"?{semaine:cle}:{jour:cle});
     if(!r.synthese)return;
     const s=$("#jour");
-    if(!s.options.length)r.jours.forEach(j=>s.add(new Option(fmtJ(j),j)));
-    s.value=r.synthese.jour;
-    $("#resume").innerHTML=miseEnForme(r.synthese.texte);
-    $("#resume-info").textContent=`${r.synthese.nb_articles} nouveaux articles résumés par ${r.synthese.modele}, le ${fmtH(r.synthese.cree)}.`;
+    if(!s.options.length){
+      const g1=document.createElement("optgroup"); g1.label="Synthèses du jour";
+      r.jours.forEach(j=>g1.appendChild(new Option(fmtJ(j),"j:"+j))); s.appendChild(g1);
+      if(r.semaines.length){const g2=document.createElement("optgroup"); g2.label="Synthèses de la semaine";
+        r.semaines.forEach(w=>g2.appendChild(new Option(fmtSemaine(w.debut),"s:"+w.semaine))); s.appendChild(g2)}
+    }
+    s.value=(r.synthese.type==="semaine"?"s:"+r.synthese.semaine:"j:"+r.synthese.jour);
+    resumeCourant=r.synthese; afficherResume();
     $("#bloc-resume").hidden=false; $("#sans-resume").hidden=true;
   }catch(e){}   // la synthèse est un plus : son absence ne bloque pas la page
 }

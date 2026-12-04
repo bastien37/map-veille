@@ -61,7 +61,8 @@ def test_inscription_confirmation_connexion(chemin, boite):
     assert len(boite) == 2 and boite[0]["a"] == "eleve@ecole.test"
     r = c.get(lien(boite[-1]), follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/" and comptes.COOKIE in r.cookies
-    assert c.get("/api/compte").json() == {"email": "eleve@ecole.test", "admin": False, "recoit_synthese": False}
+    assert c.get("/api/compte").json() == {"email": "eleve@ecole.test", "admin": False, "recoit_synthese": False,
+                                          "recoit_hebdo": False, "zones": [], "themes": []}
     assert c.get(lien(boite[-1]), follow_redirects=False).headers["location"] == "/connexion?erreur=lien"   # usage unique
     c.post("/api/compte/deconnexion")
     assert c.get("/api/compte").status_code == 401

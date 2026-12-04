@@ -75,6 +75,9 @@ Un article classé à la main n'est plus jamais modifié par le collecteur, et i
 Après chaque collecte, si la variable `ALBERT_API_KEY` est définie, le collecteur demande à [Albert](https://albert.api.etalab.gouv.fr), l'IA de l'État (DINUM), une synthèse des **nouveaux articles**, c'est-à-dire ajoutés depuis moins de 24 h (les mêmes que le repère « Nouveau » du site). Seuls les titres, sources, zones et thèmes des articles sont envoyés. La synthèse est enregistrée dans la table `syntheses` (conservée 30 jours, comme les articles) et s'affiche dans l'onglet **Synthèse du jour** du site, avec un sélecteur de jour.
 
 - Une synthèse par jour : l'IA n'est rappelée que si le nombre de nouveaux articles a changé depuis la dernière synthèse.
+- **Synthèse de la semaine** : au premier passage de la collecte après le dimanche, Albert résume la semaine écoulée (lundi-dimanche). `uv run collecteur/synthese.py --semaine` la refait à la demande.
+- Chaque point de synthèse commence par son thème (« - [Conflits et défense] … »). Sur le site, la synthèse affichée suit la zone et le thème sélectionnés.
+- **E-mails personnalisés** : dans « Mon compte », chacun choisit la synthèse quotidienne et/ou hebdomadaire, et éventuellement ses zones et thèmes. L'e-mail ne contient alors que les parties correspondantes ; s'il n'y a rien sur ses choix, aucun e-mail n'est envoyé.
 - Si Albert est en panne, la collecte se termine normalement ; l'erreur est affichée et la synthèse sera refaite à la collecte suivante.
 - Avec `--jour` pour un jour passé, la synthèse porte sur les articles ajoutés ce jour-là (jour UTC, décalage d'une heure avec Paris).
 

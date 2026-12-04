@@ -146,19 +146,27 @@ def articles(zone: Optional[str] = None, theme: Optional[str] = None,
             "articles": [dict(r, nouveau=bool(r["nouveau"])) for r in lignes]}
 
 
-@app.get("/api/resume", summary="Synthèse IA de l'actualité d'un jour (rédigée par l'API Albert)")
+@app.get("/api/resume", summary="Synthèse IA d'un jour ou d'une semaine (rédigée par l'API Albert)")
 def resume(jour: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
+           semaine: Optional[str] = Query(None, pattern=r"^\d{4}-W\d{2}$"),
            cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisateur)):
     try:
         jours = [r[0] for r in cx.execute("SELECT jour FROM syntheses ORDER BY jour DESC")]
-    except sqlite3.OperationalError:   # base pas encore migrée en v5 (aucune collecte depuis la mise à jour)
-        jours = []
+        semaines = [dict(r) for r in cx.execute("SELECT semaine, debut FROM syntheses_hebdo ORDER BY semaine DESC")]
+    except sqlite3.OperationalError:   # base pas encore migrée (aucune collecte depuis la mise à jour)
+        jours, semaines = [], []
+    listes = {"jours": jours, "semaines": semaines}
+    if semaine:
+        ligne = cx.execute("SELECT * FROM syntheses_hebdo WHERE semaine = ?", (semaine,)).fetchone()
+        if not ligne:
+            raise HTTPException(404, f"Pas de synthèse pour la semaine {semaine}.")
+        return {**listes, "synthese": {**dict(ligne), "type": "semaine"}}
     if jour and jour not in jours:
         raise HTTPException(404, f"Pas de synthèse pour le {jour}.")
     if not jours:
-        return {"jours": [], "synthese": None}
+        return {**listes, "synthese": None}
     ligne = cx.execute("SELECT * FROM syntheses WHERE jour = ?", (jour or jours[0],)).fetchone()
-    return {"jours": jours, "synthese": dict(ligne)}
+    return {**listes, "synthese": {**dict(ligne), "type": "jour"}}
 
 
 @app.get("/api/collectes", summary="Journal des dernières collectes et état des sources")
