@@ -24,7 +24,9 @@
   --heat3:var(--blue-france-main-525); --heat4:var(--blue-france-sun-113-625);
 }
 [hidden]{display:none!important}
-.logo-eae{display:block;width:auto;max-width:9rem;max-height:5rem}   /* logo fourni dans site/logo-eae.png */
+/* Logo de l'École : texte bleu en thème clair, texte blanc en thème sombre (images 4x pour écrans haute densité) */
+.logo-eae{display:block;width:9rem;height:auto}
+:root:not([data-fr-theme="dark"]) .logo-eae--sombre,[data-fr-theme="dark"] .logo-eae--clair{display:none!important}   /* plus fort que les règles img du DSFR */
 .encart{background:var(--background-alt-grey);padding:1rem;border-radius:.25rem}
 .carte{position:sticky;top:1rem}
 .fr-tabs__panel{padding-top:1.5rem}
@@ -91,7 +93,8 @@ svg.choix .zone:not(.sel){opacity:.45}
         <div class="fr-header__brand fr-enlarge-link">
           <div class="fr-header__brand-top">
             <div class="fr-header__operator">
-              <img class="logo-eae" src="logo-eae.png" alt="École de l'air et de l'espace">
+              <img class="logo-eae logo-eae--clair" src="logo-eae.png" width="576" height="200" alt="École de l'air et de l'espace">
+              <img class="logo-eae logo-eae--sombre" src="logo-eae-sombre.png" width="576" height="200" alt="École de l'air et de l'espace">
             </div>
             <div class="fr-header__navbar">
               <button class="fr-btn--menu fr-btn" data-fr-opened="false" aria-controls="menu-modal" aria-haspopup="menu" id="btn-menu" title="Menu">Menu</button>
@@ -203,7 +206,8 @@ svg.choix .zone:not(.sel){opacity:.45}
     <div class="fr-footer__body">
       <div class="fr-footer__brand fr-enlarge-link">
         <a class="fr-footer__brand-link" href="./" title="Retour à l'accueil – MAP">
-          <img class="fr-footer__logo logo-eae" src="logo-eae.png" alt="École de l'air et de l'espace">
+          <img class="fr-footer__logo logo-eae logo-eae--clair" src="logo-eae.png" width="576" height="200" alt="École de l'air et de l'espace">
+          <img class="fr-footer__logo logo-eae logo-eae--sombre" src="logo-eae-sombre.png" width="576" height="200" alt="École de l'air et de l'espace">
         </a>
       </div>
       <div class="fr-footer__content">
