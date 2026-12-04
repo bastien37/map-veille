@@ -139,6 +139,23 @@ svg.choix .zone:not(.sel){opacity:.45}
   <section class="encart fr-mb-3w" aria-labelledby="titre-filtres">
     <h2 class="fr-sr-only" id="titre-filtres">Filtrer les informations</h2>
     <div class="fr-grid-row fr-grid-row--gutters fr-grid-row--bottom">
+      <div class="fr-col-12 fr-col-md-7">
+        <form class="fr-search-bar" id="recherche" role="search">
+          <label class="fr-label" for="q">Rechercher dans les titres</label>
+          <input class="fr-input" type="search" id="q" name="q" maxlength="100" placeholder="Ex. : Taïwan, OTAN…">
+          <button class="fr-btn" type="submit" title="Rechercher">Rechercher</button>
+        </form>
+      </div>
+      <div class="fr-col-12 fr-col-md-5">
+        <fieldset class="fr-segmented fr-segmented--sm" id="periode">
+          <legend class="fr-segmented__legend">Période</legend>
+          <div class="fr-segmented__elements">
+            <div class="fr-segmented__element"><input value="1" type="radio" id="p1" name="periode"><label class="fr-label" for="p1">24 h</label></div>
+            <div class="fr-segmented__element"><input value="7" type="radio" id="p7" name="periode"><label class="fr-label" for="p7">7 jours</label></div>
+            <div class="fr-segmented__element"><input value="30" checked type="radio" id="p30" name="periode"><label class="fr-label" for="p30">30 jours</label></div>
+          </div>
+        </fieldset>
+      </div>
       <div class="fr-col-12 fr-col-md-4 fr-col-lg-3">
         <div class="fr-select-group fr-mb-0">
           <label class="fr-label" for="zone">Zone géographique
@@ -358,7 +375,8 @@ svg.choix .zone:not(.sel){opacity:.45}
 // Aucune donnée dans ce fichier : zones, thèmes, tracé de la carte, actualités et synthèses viennent de l'API.
 const API="api";   // même serveur que la page (voir serveur/app.py)
 const PAS=30;
-let ZONES=[], THEMES=[], fZone=null, fTheme=null, requete=0, affiches=0, totalFil=0;
+let ZONES=[], THEMES=[], fZone=null, fTheme=null, fQ="", fJours=30, requete=0, affiches=0, totalFil=0;
+const filtres=()=>({theme:fTheme,q:fQ,jours:fJours});
 const $=s=>document.querySelector(s);
 const fmtH=d=>new Date(d).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 const fmtJ=j=>new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
@@ -419,7 +437,10 @@ function construire(ref){
     li.appendChild(b); $("#themes").appendChild(li);
   });
   $("#zone").addEventListener("change",e=>{fZone=e.target.value||null;actualiser()});
-  $("#reset").addEventListener("click",()=>{fZone=null;fTheme=null;actualiser()});
+  $("#reset").addEventListener("click",()=>{fZone=null;fTheme=null;fQ="";$("#q").value="";fJours=30;$("#p30").checked=true;actualiser()});
+  $("#recherche").addEventListener("submit",e=>{e.preventDefault();fQ=$("#q").value.trim();actualiser()});
+  $("#q").addEventListener("search",()=>{if(!$("#q").value&&fQ){fQ="";actualiser()}});   // croix d'effacement
+  $("#periode").addEventListener("change",e=>{fJours=+e.target.value;actualiser()});
 }
 function choisirZone(c){
   fZone=fZone===c?null:c; actualiser();
@@ -469,7 +490,7 @@ function dessinerCarte(syn){
   svg.classList.toggle("choix",!!fZone);
   document.querySelectorAll("#themes .fr-tag").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===fTheme));
   $("#zone").value=fZone||"";
-  $("#reset").hidden=!fZone&&!fTheme;
+  $("#reset").hidden=!fZone&&!fTheme&&!fQ&&fJours===30;
   $("#maj").textContent=syn.mise_a_jour?fmtH(syn.mise_a_jour):"aucune collecte";
   $("#srcs").textContent=syn.sources.join(", ")||"aucune";
 }
@@ -489,17 +510,17 @@ function boutonPlus(){
 
 function dessinerFil(res){
   totalFil=res.total; affiches=res.articles.length;
-  $("#ftitle").textContent=(fZone?zNom(fZone):"Toutes les zones")+(fTheme?" · "+tNom(fTheme):"");
+  $("#ftitle").textContent=(fZone?zNom(fZone):"Toutes les zones")+(fTheme?" · "+tNom(fTheme):"")+(fQ?` · « ${fQ} »`:"");
   $("#fcount").textContent=`${res.total} information${res.total>1?"s":""} · ${res.nouveaux} nouvelle${res.nouveaux>1?"s":""}`;
   $("#list").innerHTML=res.articles.length?res.articles.map(ligne).join("")
-    :`<li><p class="fr-mb-0">Aucune information pour ce filtre.</p></li>`;
+    :`<li><p class="fr-mb-0">Aucune information pour ce filtre${fQ?` contenant « ${esc(fQ)} »`:""} sur ${fJours===1?"les dernières 24 h":`les ${fJours} derniers jours`}.</p></li>`;
   boutonPlus();
 }
 
 async function afficherPlus(){
   const b=$("#plus"); b.disabled=true; b.textContent="Chargement…";
   try{
-    const res=await api("articles",{zone:fZone,theme:fTheme,limite:PAS,decalage:affiches});
+    const res=await api("articles",{zone:fZone,...filtres(),limite:PAS,decalage:affiches});
     const premier=affiches;
     affiches+=res.articles.length;
     $("#list").insertAdjacentHTML("beforeend",res.articles.map(ligne).join(""));
@@ -517,7 +538,7 @@ async function actualiser(){
   const n=++requete;
   $("#list").setAttribute("aria-busy","true");
   try{
-    const [syn,res]=await Promise.all([api("synthese",{theme:fTheme}),api("articles",{zone:fZone,theme:fTheme,limite:PAS})]);
+    const [syn,res]=await Promise.all([api("synthese",filtres()),api("articles",{zone:fZone,...filtres(),limite:PAS})]);
     if(n!==requete)return;          // une requête plus récente a été lancée entre-temps
     dessinerCarte(syn); dessinerFil(res);
   }catch(e){ if(n===requete)erreur(e) }

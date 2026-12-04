@@ -25,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE / "collecteur"))
 import base # noqa: E402  (schéma et référentiels partagés avec le collecteur)
+import collect  # noqa: E402  (normaliser() : même normalisation des titres que le collecteur)
 
 base.charger_env()   # réglages du fichier .env (adresse admin, domaines autorisés, envoi d'e-mails…)
 
@@ -69,10 +70,13 @@ def verifier(zone: Optional[str], theme: Optional[str]):
         raise HTTPException(422, f"Thème inconnu : {theme}. Codes valides : {', '.join(base.THEMES)}")
 
 
-def filtre_sql(zone, theme, jours):
-    """Clause WHERE commune : période (D05), zone et thème."""
+def filtre_sql(zone, theme, jours, q=None):
+    """Clause WHERE commune : période (D05), zone, thème et recherche dans les titres."""
     depuis = (maintenant() - timedelta(days=jours)).isoformat()
     clauses, params = ["date_pub >= ?"], [depuis]
+    for mot in (collect.normaliser(q).split() if q else []):   # sans accents ni majuscules ; tous les mots
+        clauses.append("titre_norm LIKE ?")
+        params.append(f"%{mot}%")
     if zone:
         clauses.append("zone = ?")
         params.append(zone)
@@ -100,9 +104,10 @@ def referentiel(cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisate
 
 @app.get("/api/synthese", summary="Nombre d'articles et de nouveautés par zone (coloration de la carte)")
 def synthese(theme: Optional[str] = None, jours: int = Query(30, ge=1, le=365),
+             q: Optional[str] = Query(None, max_length=100),
              cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisateur)):
     verifier(None, theme)
-    where, params = filtre_sql(None, theme, jours)
+    where, params = filtre_sql(None, theme, jours, q)
     seuil_nouveau = (maintenant() - base.DUREE_NOUVEAU).isoformat()
     lignes = cx.execute(
         f"""SELECT zone, COUNT(*) AS total, SUM(ajout >= ?) AS nouveaux
@@ -126,9 +131,10 @@ def synthese(theme: Optional[str] = None, jours: int = Query(30, ge=1, le=365),
 def articles(zone: Optional[str] = None, theme: Optional[str] = None,
              jours: int = Query(30, ge=1, le=365),
              limite: int = Query(150, ge=1, le=500), decalage: int = Query(0, ge=0),
+             q: Optional[str] = Query(None, max_length=100),
              cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisateur)):
     verifier(zone, theme)
-    where, params = filtre_sql(zone, theme, jours)
+    where, params = filtre_sql(zone, theme, jours, q)
     seuil_nouveau = (maintenant() - base.DUREE_NOUVEAU).isoformat()
     total, nouveaux = cx.execute(f"SELECT COUNT(*), COALESCE(SUM(ajout >= ?), 0) FROM fil WHERE {where}",
                                  [seuil_nouveau, *params]).fetchone()
