@@ -139,7 +139,7 @@ Le site et l'API sont réservés aux utilisateurs connectés (adresse e-mail et 
 
 ### Mentions légales, données personnelles et accessibilité
 
-La page publique `/mentions` (lien en pied de page) présente l'éditeur, l'hébergeur, les données personnelles traitées (avec leurs durées de conservation et les droits des utilisateurs), le cookie de session et l'état d'accessibilité. Les informations propres à l'équipe viennent du `.env` : `MAP_EDITEUR`, `MAP_RESPONSABLE`, `MAP_CONTACT` et `MAP_RESPONSABLE_TRAITEMENT`. **À faire valider par le délégué à la protection des données de l'École.**
+La page publique `/mentions` (lien en pied de page) présente l'éditeur, l'hébergeur, les données personnelles traitées (avec leurs durées de conservation et les droits des utilisateurs), le cookie de session et l'état d'accessibilité. Deux réglages facultatifs du `.env` : `MAP_RESPONSABLE` (responsable de la publication et du traitement) et `MAP_CONTACT` (adresse de contact). Vides, les phrases qui les citent ne s'affichent pas. **À faire valider par le délégué à la protection des données de l'École.**
 
 Chacun peut supprimer son compte depuis « Mon compte » (droit à l'effacement) ; l'administrateur par défaut ne le peut pas.
 

@@ -188,7 +188,18 @@ def test_supprimer_mon_compte(chemin, boite):
 
 
 def test_page_mentions_publique(chemin, monkeypatch):
+    client = TestClient(serveur.app)
+    for nom in ("MAP_RESPONSABLE", "MAP_CONTACT"):
+        monkeypatch.delenv(nom, raising=False)
+    vide = client.get("/mentions").text   # rien de renseigné : ni section, ni phrase vide
+    assert "Responsable et contact" not in vide and "Responsable du traitement" not in vide
+    assert "mailto:" not in vide and "administrateurs de MAP" in vide and "éditeur" not in vide.lower()
+    assert "{{" not in vide and "<!--si" not in vide and "<!--sinon" not in vide
+    monkeypatch.setenv("MAP_CONTACT", "map@ecole.test")
+    contact = client.get("/mentions").text
+    assert "Responsable et contact" in contact and "mailto:map@ecole.test" in contact
+    assert "Responsable de la publication" not in contact and "<br>" not in contact.split("Responsable et contact")[1][:200]
     monkeypatch.setenv("MAP_RESPONSABLE", "Jean <Dupont>")
-    page = TestClient(serveur.app).get("/mentions")
-    assert page.status_code == 200 and "Jean &lt;Dupont&gt;" in page.text and "{{" not in page.text
-    assert "alwaysdata" in page.text and "partiellement conforme" in page.text
+    complet = client.get("/mentions")
+    assert complet.status_code == 200 and "Jean &lt;Dupont&gt;" in complet.text
+    assert "alwaysdata" in complet.text and "partiellement conforme" in complet.text

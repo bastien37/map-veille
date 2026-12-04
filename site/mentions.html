@@ -66,10 +66,11 @@
   <div class="fr-grid-row fr-grid-row--center"><div class="fr-col-12 fr-col-lg-9">
   <h1>Mentions légales et données personnelles</h1>
 
-  <h2 id="editeur">Éditeur</h2>
-  <p>MAP (Monitoring de l'Actualité Planétaire) est édité par {{editeur}}.<br>
-  Responsable de la publication : {{responsable}}.<br>
-  Contact : <a href="mailto:{{contact}}">{{contact}}</a></p>
+  <!--si:responsable_ou_contact-->
+  <h2 id="responsable">Responsable et contact</h2>
+  <p><!--si:responsable-->Responsable de la publication : {{responsable}}.<!--/si:responsable--><!--si:les_deux--><br><!--/si:les_deux-->
+  <!--si:contact-->Contact : <a href="mailto:{{contact}}">{{contact}}</a><!--/si:contact--></p>
+  <!--/si:responsable_ou_contact-->
 
   <h2 id="hebergement">Hébergement</h2>
   <p>SARL alwaysdata, 91 rue du Faubourg Saint-Honoré, 75008 Paris, France – RCS Paris 492 893 490.
@@ -81,10 +82,10 @@
   <p>Les synthèses et les propositions de classement sont produites automatiquement par Albert, l'intelligence artificielle
   de l'État (DINUM), à partir des seuls titres. Elles peuvent contenir des erreurs : vérifiez toujours dans les articles.
   Aucune donnée personnelle n'est envoyée à Albert.</p>
-  <p>Pour signaler un contenu, écrivez à <a href="mailto:{{contact}}">{{contact}}</a>.</p>
+  <p>Pour signaler un contenu, <!--si:contact-->écrivez à <a href="mailto:{{contact}}">{{contact}}</a><!--/si:contact--><!--sinon:contact-->adressez-vous aux administrateurs de MAP<!--/sinon:contact-->.</p>
 
   <h2 id="donnees">Données personnelles</h2>
-  <p><strong>Responsable du traitement :</strong> {{responsable_traitement}}.</p>
+  <!--si:responsable--><p><strong>Responsable du traitement :</strong> {{responsable}}.</p><!--/si:responsable-->
   <div class="fr-table fr-table--no-caption"><div class="fr-table__wrapper"><div class="fr-table__container" tabindex="0" aria-label="Données traitées (tableau défilant)"><div class="fr-table__content">
   <table>
     <caption>Données traitées</caption>
@@ -100,8 +101,8 @@
   </div></div></div></div>
   <p><strong>Destinataires :</strong> les administrateurs de MAP et l'hébergeur (alwaysdata), qui agit pour le compte du responsable du traitement. Les données ne sont ni vendues ni transmises à des tiers.</p>
   <p><strong>Vos droits :</strong> vous pouvez accéder à vos données et les modifier (menu « Mon compte »), supprimer votre compte à tout moment
-  (« Mon compte » > « Supprimer mon compte »), et vous opposer à un traitement ou demander des informations en écrivant à
-  <a href="mailto:{{contact}}">{{contact}}</a>. Vous pouvez aussi adresser une réclamation à la
+  (« Mon compte » > « Supprimer mon compte »), et vous opposer à un traitement ou demander des informations
+  <!--si:contact-->en écrivant à <a href="mailto:{{contact}}">{{contact}}</a><!--/si:contact--><!--sinon:contact-->auprès des administrateurs de MAP<!--/sinon:contact-->. Vous pouvez aussi adresser une réclamation à la
   <a href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noopener" title="CNIL, déposer une plainte – nouvelle fenêtre">CNIL</a>.</p>
   <p><strong>Cookies :</strong> MAP n'utilise qu'un cookie, strictement nécessaire à la connexion ; il ne sert pas à suivre votre navigation et
   n'exige donc pas de consentement. Le choix du thème clair ou sombre est gardé dans votre navigateur.</p>
@@ -109,7 +110,7 @@
   <h2 id="accessibilite">Accessibilité</h2>
   <p>MAP est <strong>partiellement conforme</strong> au référentiel général d'amélioration de l'accessibilité (RGAA) : il utilise le Système de design de l'État,
   et ses pages ont été contrôlées automatiquement (outil axe-core, critères WCAG 2.1 A et AA) sans anomalie, mais elles n'ont pas fait l'objet d'un audit complet.
-  Pour signaler une difficulté d'accès, écrivez à <a href="mailto:{{contact}}">{{contact}}</a>. Sans réponse satisfaisante, vous pouvez saisir le
+  Pour signaler une difficulté d'accès, <!--si:contact-->écrivez à <a href="mailto:{{contact}}">{{contact}}</a><!--/si:contact--><!--sinon:contact-->adressez-vous aux administrateurs de MAP<!--/sinon:contact-->. Sans réponse satisfaisante, vous pouvez saisir le
   <a href="https://formulaire.defenseurdesdroits.fr/" target="_blank" rel="noopener" title="Défenseur des droits – nouvelle fenêtre">Défenseur des droits</a>.</p>
   </div></div>
 </main>

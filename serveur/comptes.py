@@ -207,13 +207,18 @@ def page_connexion():
 
 @routeur.get("/mentions", include_in_schema=False)
 def page_mentions():
-    """Mentions légales et données personnelles : publiques (consultables avant de créer un compte)."""
+    """Mentions légales et données personnelles : publiques (consultables avant de créer un compte).
+    MAP_RESPONSABLE et MAP_CONTACT sont facultatifs : vides, les phrases qui les citent disparaissent."""
     import html
-    editeur = os.environ.get("MAP_EDITEUR") or "l'équipe du projet pluridisciplinaire MAP de l'École de l'air et de l'espace"
-    valeurs = {"editeur": editeur, "responsable": os.environ.get("MAP_RESPONSABLE") or "à compléter (MAP_RESPONSABLE)",
-               "contact": os.environ.get("MAP_CONTACT") or admin_par_defaut() or "à compléter (MAP_CONTACT)",
-               "responsable_traitement": os.environ.get("MAP_RESPONSABLE_TRAITEMENT") or editeur}
+    valeurs = {"responsable": os.environ.get("MAP_RESPONSABLE", "").strip(),
+               "contact": os.environ.get("MAP_CONTACT", "").strip()}
+    conditions = {**valeurs, "les_deux": valeurs["responsable"] and valeurs["contact"],
+                  "responsable_ou_contact": valeurs["responsable"] or valeurs["contact"]}
     page = (RACINE / "site" / "mentions.html").read_text(encoding="utf-8")
+    for cle, vrai in conditions.items():   # <!--si:x-->…<!--/si:x--> et <!--sinon:x-->…<!--/sinon:x-->
+        garde, retire = ("si", "sinon") if vrai else ("sinon", "si")
+        page = re.sub(rf"<!--{retire}:{cle}-->.*?<!--/{retire}:{cle}-->", "", page, flags=re.S)
+        page = page.replace(f"<!--{garde}:{cle}-->", "").replace(f"<!--/{garde}:{cle}-->", "")
     for cle, valeur in valeurs.items():
         page = page.replace("{{" + cle + "}}", html.escape(valeur))
     return HTMLResponse(page)
