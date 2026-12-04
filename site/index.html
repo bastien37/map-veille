@@ -507,8 +507,11 @@ function construire(ref){
     if(modeCarte==="zones")fPays=null;
     actualiser();
   });
-  $("#recherche").addEventListener("submit",e=>{e.preventDefault();fQ=$("#q").value.trim();actualiser()});
-  $("#q").addEventListener("search",()=>{if(!$("#q").value&&fQ){fQ="";actualiser()}});   // croix d'effacement
+  // recherche pendant la frappe (après 400 ms sans frappe) ; Entrée ou la loupe lancent tout de suite
+  let attente;
+  const chercher=()=>{clearTimeout(attente);const v=$("#q").value.trim();if(v!==fQ){fQ=v;actualiser()}};
+  $("#recherche").addEventListener("submit",e=>{e.preventDefault();chercher()});
+  $("#q").addEventListener("input",()=>{clearTimeout(attente);attente=setTimeout(chercher,400)});
   $("#periode").addEventListener("change",e=>{fJours=+e.target.value;actualiser()});
 }
 // ---------- carte par pays (tracés chargés au premier passage en mode « Pays ») ----------
