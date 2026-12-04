@@ -1,6 +1,6 @@
 """Tests de la synthèse Albert (collecteur/synthese.py) et de la route /api/resume, sans réseau."""
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -23,11 +23,13 @@ def base_test(tmp_path):
     """Base avec deux articles publiés aujourd'hui (indépendante des dates des flux de test)."""
     chemin = tmp_path / "map.sqlite"
     cx = base.ouvrir(chemin)
-    for i, (zone, theme) in enumerate([("asi", "def"), ("eur", "dip")]):
+    ancien = (MAINTENANT - timedelta(hours=30)).isoformat()   # déjà collecté hier : pas nouveau
+    for i, (zone, theme, ajout) in enumerate([("asi", "def", MAINTENANT.isoformat()),
+                                              ("eur", "dip", MAINTENANT.isoformat()), ("ame", "eco", ancien)]):
         cx.execute("INSERT INTO articles (lien, titre, titre_norm, source, date_pub, zone, theme, ajout, maj) "
                    "VALUES (?, ?, ?, 'Test', ?, ?, ?, ?, ?)",
                    (f"https://ex.fr/{i}", f"Titre {i}", f"titre {i}", MAINTENANT.isoformat(), zone, theme,
-                    MAINTENANT.isoformat(), MAINTENANT.isoformat()))
+                    ajout, ajout))
     cx.commit()
     cx.close()
     return chemin
@@ -81,7 +83,7 @@ def test_generer_puis_ignorer_si_fil_inchange(base_test, monkeypatch):
     assert ligne["modele"] == "modele-chat" and ligne["texte"].startswith("À retenir")
     envoye = appels[-1][1]["messages"][1]["content"]
     assert "[Asie et Indo-Pacifique | Conflits et défense] Titre 0 (Test)" in envoye
-    assert ligne["nb_articles"] == 2
+    assert ligne["nb_articles"] == 2 and "Titre 2" not in envoye   # seuls les nouveaux articles
 
     n = len(appels)
     assert synthese.generer(cx, maintenant, cle="x", jours=[jour]) == []   # fil inchangé : pas d'appel

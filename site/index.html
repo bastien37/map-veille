@@ -498,7 +498,7 @@ async function chargerResume(jour){
     if(!s.options.length)r.jours.forEach(j=>s.add(new Option(fmtJ(j),j)));
     s.value=r.synthese.jour;
     $("#resume").innerHTML=miseEnForme(r.synthese.texte);
-    $("#resume-info").textContent=`${r.synthese.nb_articles} articles résumés par ${r.synthese.modele}, le ${fmtH(r.synthese.cree)}.`;
+    $("#resume-info").textContent=`${r.synthese.nb_articles} nouveaux articles résumés par ${r.synthese.modele}, le ${fmtH(r.synthese.cree)}.`;
     $("#bloc-resume").hidden=false; $("#sans-resume").hidden=true;
   }catch(e){}   // la synthèse est un plus : son absence ne bloque pas la page
 }

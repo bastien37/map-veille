@@ -72,11 +72,11 @@ Un article classé à la main n'est plus jamais modifié par le collecteur, et i
 
 ## Synthèse quotidienne par l'IA (API Albert)
 
-Après chaque collecte, si la variable `ALBERT_API_KEY` est définie, le collecteur demande à [Albert](https://albert.api.etalab.gouv.fr), l'IA de l'État (DINUM), une synthèse de l'actualité **du jour et de la veille**. Seuls les titres, sources, zones et thèmes des articles sont envoyés. La synthèse est enregistrée dans la table `syntheses` (conservée 30 jours, comme les articles) et s'affiche dans l'onglet **Synthèse du jour** du site, avec un sélecteur de jour.
+Après chaque collecte, si la variable `ALBERT_API_KEY` est définie, le collecteur demande à [Albert](https://albert.api.etalab.gouv.fr), l'IA de l'État (DINUM), une synthèse des **nouveaux articles**, c'est-à-dire ajoutés depuis moins de 24 h (les mêmes que le repère « Nouveau » du site). Seuls les titres, sources, zones et thèmes des articles sont envoyés. La synthèse est enregistrée dans la table `syntheses` (conservée 30 jours, comme les articles) et s'affiche dans l'onglet **Synthèse du jour** du site, avec un sélecteur de jour.
 
-- L'IA n'est rappelée que si le nombre d'articles du jour a changé depuis la dernière synthèse.
+- Une synthèse par jour : l'IA n'est rappelée que si le nombre de nouveaux articles a changé depuis la dernière synthèse.
 - Si Albert est en panne, la collecte se termine normalement ; l'erreur est affichée et la synthèse sera refaite à la collecte suivante.
-- Le « jour » est le jour UTC de publication (décalage d'une heure avec Paris).
+- Avec `--jour` pour un jour passé, la synthèse porte sur les articles ajoutés ce jour-là (jour UTC, décalage d'une heure avec Paris).
 
 | Variable | Rôle |
 |---|---|
@@ -87,7 +87,7 @@ Après chaque collecte, si la variable `ALBERT_API_KEY` est définie, le collect
 ```powershell
 $env:ALBERT_API_KEY = "..."
 uv run collecteur/collect.py                                  # collecte, puis synthèse
-uv run collecteur/synthese.py                                 # synthèse seule (aujourd'hui et hier)
+uv run collecteur/synthese.py                                 # synthèse seule (nouveaux articles du jour)
 uv run collecteur/synthese.py --jour 2026-12-03 --forcer      # refaire un jour précis
 uv run collecteur/synthese.py --modeles                       # liste les modèles de chat disponibles
 $env:ALBERT_MODELE = "nom-du-modele"                          # en choisir un (sinon : le premier de la liste)
