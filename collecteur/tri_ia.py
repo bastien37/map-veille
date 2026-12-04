@@ -21,7 +21,7 @@ import synthese   # appel à l'API Albert (discuter, choisir_modele)
 
 LOT = 40            # titres par appel
 MAX_PAR_PASSAGE = 200
-DUREE_MAX = 300     # secondes : au-delà, plus de nouveau lot ; la suite attend la collecte suivante
+DUREE_MAX = 240     # secondes : au-delà, plus de nouveau lot ; la suite attend la collecte suivante
                     # (la collecte, synthèse comprise, doit tenir dans le délai de l'administration)
 HORS_SUJET = "hors_sujet"
 
@@ -51,7 +51,7 @@ def lire_reponse(texte: str) -> list:
 def classer_lot(articles, cle: str, modele: str) -> dict:
     """{id: {"zone", "theme", "pays"}} validés (codes inconnus -> None)."""
     liste = "\n".join(f"{i}. {a['titre']}" for i, a in enumerate(articles, 1))
-    texte = synthese.discuter(cle, {
+    texte = synthese.discuter(cle, duree_max=180, donnees={
         "model": modele, "temperature": 0,
         "messages": [
             {"role": "system", "content": CONSIGNES.format(

@@ -20,6 +20,7 @@ import html
 import json
 import re
 import os
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -62,9 +63,12 @@ def appeler(chemin: str, cle: str, donnees: dict = None) -> dict:
         raise RuntimeError(f"Albert {chemin} : HTTP {e.code} {e.read()[:300].decode(errors='replace')}") from None
 
 
-def discuter(cle: str, donnees: dict) -> str:
+def discuter(cle: str, donnees: dict, duree_max: int = 480) -> str:
     """POST /chat/completions en streaming : le texte arrive au fil de la rédaction, donc un modèle
-    lent ne fait plus expirer la connexion (le délai s'applique entre deux morceaux, pas au total)."""
+    lent ne fait plus expirer la connexion (le délai s'applique entre deux morceaux, pas au total).
+    duree_max : durée totale maximale en secondes. Sans elle, un modèle qui « réfléchit » en envoyant
+    des signaux de vie sans jamais finir bloquerait la collecte indéfiniment."""
+    fin = time.monotonic() + duree_max
     req = urllib.request.Request(
         f"{URL}/chat/completions", data=json.dumps({**donnees, "stream": True}).encode(),
         headers={"Authorization": f"Bearer {cle}", "Content-Type": "application/json",
@@ -76,6 +80,9 @@ def discuter(cle: str, donnees: dict) -> str:
                 ligne = ligne.decode("utf-8").strip()
                 if not ligne.startswith("data:"):
                     continue
+                if time.monotonic() > fin:
+                    raise RuntimeError(f"Albert n'a pas fini sa réponse en {duree_max // 60} minutes : modèle trop lent "
+                                       "pour ce travail. Choisissez-en un autre (uv run collecteur/synthese.py --modeles).")
                 contenu = ligne[5:].strip()
                 if contenu == "[DONE]":
                     break

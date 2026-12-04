@@ -247,7 +247,8 @@ _verrou = threading.Lock()
 
 
 def _executer_collecte(hors_ligne: bool):
-    commande = [sys.executable, str(RACINE / "collecteur" / "collect.py"), "--base", str(chemin_base())]
+    # -u : messages écrits au fil de l'eau, donc conservés même si la collecte est interrompue
+    commande = [sys.executable, "-u", str(RACINE / "collecteur" / "collect.py"), "--base", str(chemin_base())]
     if hors_ligne:
         commande.append("--hors-ligne")
     try:

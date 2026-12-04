@@ -39,8 +39,8 @@ def chemin(tmp_path, monkeypatch):
                {"n": 3, "zone": "asi", "theme": "cli", "pays": "XYZ"}]   # pays inconnu : ignoré
     appels = []
 
-    def discuter(cle, d):
-        appels.append(d)
+    def discuter(cle, donnees, duree_max=480):
+        appels.append(donnees)
         return "```json\n" + json.dumps(reponse) + "\n```"   # Albert entoure parfois sa réponse
     monkeypatch.setattr(synthese, "discuter", discuter)
     monkeypatch.setattr(serveur, "BASE", c)

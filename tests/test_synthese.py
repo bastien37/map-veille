@@ -162,3 +162,11 @@ def test_diffusion_personnalisee_et_hebdo(base_test, monkeypatch):
     assert synthese.diffuser_hebdo(cx, semaine) == 1 and envoyes[0][0] == "tout@ecole.test"
     assert "semaine" in envoyes[0][1]
     cx.close()
+
+
+def test_discuter_coupe_un_modele_qui_ne_finit_pas(monkeypatch):
+    # un modèle qui « réfléchit » : des données arrivent sans fin, le délai entre deux morceaux ne joue jamais
+    reflexion = ['data: {"choices":[{"delta":{"reasoning_content":"…"}}]}\n'] * 50
+    monkeypatch.setattr(synthese.urllib.request, "urlopen", lambda req, timeout: FauxFlux(reflexion))
+    with pytest.raises(RuntimeError, match="pas fini"):
+        synthese.discuter("x", {"model": "m", "messages": []}, duree_max=-1)
