@@ -23,6 +23,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 import base
+import courriel
 
 URL = os.environ.get("ALBERT_URL", "https://albert.api.etalab.gouv.fr/v1").rstrip("/")
 MAX_ARTICLES = 250   # au-delà, seuls les plus récents sont envoyés (taille du contexte du modèle)
@@ -151,6 +152,21 @@ def generer(cx, maintenant: datetime, cle: str = None, jours=None, forcer: bool 
     return faits
 
 
+def diffuser(cx, jour: str) -> int:
+    """Envoie la synthèse du jour aux utilisateurs qui l'ont demandée (Mon compte). Renvoie le nombre d'envois."""
+    s = cx.execute("SELECT * FROM syntheses WHERE jour = ?", (jour,)).fetchone()
+    abonnes = [r[0] for r in cx.execute("SELECT email FROM utilisateurs WHERE confirme = 1 AND recoit_synthese = 1")]
+    if not s or not abonnes:
+        return 0
+    url = os.environ.get("MAP_URL", "http://localhost:8000").rstrip("/")
+    date = datetime.fromisoformat(jour).strftime("%d/%m/%Y")
+    texte = (f"{s['texte']}\n\n—\nSynthèse rédigée automatiquement par Albert (IA de l'État) à partir des titres "
+             f"de {s['nb_articles']} nouveaux articles : elle peut contenir des erreurs.\n"
+             f"Fil complet et articles : {url}\n"
+             f"Pour ne plus recevoir cet e-mail : {url}, menu « Mon compte ».")
+    return courriel.envoyer(abonnes, f"MAP – Synthèse de l'actualité du {date}", texte)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Synthèse quotidienne de l'actualité MAP par l'API Albert")
     ap.add_argument("--jour", action="append", help="jour AAAA-MM-JJ (répétable ; défaut : aujourd'hui)")
@@ -158,6 +174,7 @@ def main(argv=None):
     ap.add_argument("--base", default=str(base.BASE), help="base SQLite (défaut : donnees/map.sqlite)")
     ap.add_argument("--modeles", action="store_true", help="liste les modèles de chat proposés par Albert, puis s'arrête")
     args = ap.parse_args(argv)
+    base.charger_env()
     if args.modeles:
         cle = os.environ.get("ALBERT_API_KEY") or ap.error("variable d'environnement ALBERT_API_KEY absente")
         print("\n".join(modeles_disponibles(cle)))

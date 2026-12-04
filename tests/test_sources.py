@@ -12,6 +12,7 @@ sys.path.insert(0, str(RACINE))
 import base  # noqa: E402
 import collect  # noqa: E402
 from serveur import app as serveur  # noqa: E402
+from conftest import connecter  # noqa: E402
 
 AUTH = ("admin", "mdp-test")
 TESTS = RACINE / "tests"
@@ -26,8 +27,8 @@ def chemin(tmp_path):
 def client(chemin, monkeypatch):
     base.ouvrir(chemin).close()
     monkeypatch.setattr(serveur, "BASE", chemin)
-    monkeypatch.setenv("MAP_ADMIN_MOT_DE_PASSE", AUTH[1])
-    return TestClient(serveur.app)
+    monkeypatch.setenv("MAP_ADMIN_EMAIL", "chef@ecole.test")
+    return connecter(TestClient(serveur.app), chemin, "chef@ecole.test")
 
 
 # ---------- base ----------

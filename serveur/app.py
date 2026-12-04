@@ -18,15 +18,20 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE / "collecteur"))
 import base # noqa: E402  (schéma et référentiels partagés avec le collecteur)
 
+base.charger_env()   # réglages du fichier .env (adresse admin, domaines autorisés, envoi d'e-mails…)
+
 BASE = Path(os.environ.get("MAP_BASE", base.BASE))
+
+from serveur import comptes  # noqa: E402  (après BASE : comptes lit app.BASE)
+from serveur.comptes import utilisateur  # noqa: E402
 CARTE = RACINE / "donnees" / "carte.json"
 SITE = RACINE / "site"
 
@@ -81,7 +86,7 @@ def filtre_sql(zone, theme, jours):
 # Routes de l'API
 # ---------------------------------------------------------------------------
 @app.get("/api/referentiel", summary="Zones (avec leur tracé sur la carte) et thèmes")
-def referentiel(cx: sqlite3.Connection = Depends(connexion)):
+def referentiel(cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisateur)):
     carte = json.loads(CARTE.read_text(encoding="utf-8"))["zones"]
     zones = [{"code": r["code"], "nom": r["nom"], **carte.get(r["code"], {})}
              for r in cx.execute("SELECT code, nom FROM zones")]
@@ -95,7 +100,7 @@ def referentiel(cx: sqlite3.Connection = Depends(connexion)):
 
 @app.get("/api/synthese", summary="Nombre d'articles et de nouveautés par zone (coloration de la carte)")
 def synthese(theme: Optional[str] = None, jours: int = Query(30, ge=1, le=365),
-             cx: sqlite3.Connection = Depends(connexion)):
+             cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisateur)):
     verifier(None, theme)
     where, params = filtre_sql(None, theme, jours)
     seuil_nouveau = (maintenant() - base.DUREE_NOUVEAU).isoformat()
@@ -121,7 +126,7 @@ def synthese(theme: Optional[str] = None, jours: int = Query(30, ge=1, le=365),
 def articles(zone: Optional[str] = None, theme: Optional[str] = None,
              jours: int = Query(30, ge=1, le=365),
              limite: int = Query(150, ge=1, le=500), decalage: int = Query(0, ge=0),
-             cx: sqlite3.Connection = Depends(connexion)):
+             cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisateur)):
     verifier(zone, theme)
     where, params = filtre_sql(zone, theme, jours)
     seuil_nouveau = (maintenant() - base.DUREE_NOUVEAU).isoformat()
@@ -137,7 +142,7 @@ def articles(zone: Optional[str] = None, theme: Optional[str] = None,
 
 @app.get("/api/resume", summary="Synthèse IA de l'actualité d'un jour (rédigée par l'API Albert)")
 def resume(jour: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
-           cx: sqlite3.Connection = Depends(connexion)):
+           cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisateur)):
     try:
         jours = [r[0] for r in cx.execute("SELECT jour FROM syntheses ORDER BY jour DESC")]
     except sqlite3.OperationalError:   # base pas encore migrée en v5 (aucune collecte depuis la mise à jour)
@@ -151,7 +156,7 @@ def resume(jour: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
 
 
 @app.get("/api/collectes", summary="Journal des dernières collectes et état des sources")
-def collectes(limite: int = Query(5, ge=1, le=50), cx: sqlite3.Connection = Depends(connexion)):
+def collectes(limite: int = Query(5, ge=1, le=50), cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisateur)):
     sortie = []
     for c in cx.execute("SELECT * FROM collectes ORDER BY id DESC LIMIT ?", (limite,)).fetchall():
         sources = [dict(s) for s in cx.execute(
@@ -164,7 +169,9 @@ def collectes(limite: int = Query(5, ge=1, le=50), cx: sqlite3.Connection = Depe
 # Administration (page /admin et routes /api/admin/*, protégées par mot de passe)
 # ---------------------------------------------------------------------------
 from serveur.admin import routeur as routeur_admin  # noqa: E402
+from serveur.comptes import routeur as routeur_comptes  # noqa: E402
 
+app.include_router(routeur_comptes)
 app.include_router(routeur_admin)
 
 
@@ -172,8 +179,10 @@ app.include_router(routeur_admin)
 # Front (fichiers statiques, sans données)
 # ---------------------------------------------------------------------------
 @app.get("/", include_in_schema=False)
-def accueil():
-    return FileResponse(SITE / "index.html")
+def accueil(request: Request, cx=Depends(comptes.connexion_ecriture)):
+    if not comptes.utilisateur_courant(request, cx):
+        return RedirectResponse("/connexion", 303)
+    return FileResponse(SITE / "index.html", headers={"Cache-Control": "no-store"})
 
 
 app.mount("/", StaticFiles(directory=SITE), name="site")

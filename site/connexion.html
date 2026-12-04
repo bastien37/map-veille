@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="fr" data-fr-scheme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<meta name="format-detection" content="telephone=no">
+<title>Connexion – MAP</title>
+<!-- Système de design de l'État (DSFR v1.15.4), servi localement depuis site/dsfr/ -->
+<link rel="stylesheet" href="dsfr/dsfr.min.css">
+<link rel="apple-touch-icon" href="dsfr/favicon/apple-touch-icon.png">
+<link rel="icon" href="dsfr/favicon/favicon.svg" type="image/svg+xml">
+<link rel="shortcut icon" href="dsfr/favicon/favicon.ico" type="image/x-icon">
+<link rel="manifest" href="dsfr/favicon/manifest.webmanifest" crossorigin="use-credentials">
+<style>
+/* Icônes DSFR utilisées (évite de charger toute la feuille utilitaire de 15 Mo) */
+.fr-icon-theme-fill::before,.fr-icon-theme-fill::after{-webkit-mask-image:url(dsfr/icons/system/fr--theme-fill.svg);mask-image:url(dsfr/icons/system/fr--theme-fill.svg)}
+.fr-icon-sparkling-2-line::before,.fr-icon-sparkling-2-line::after{-webkit-mask-image:url(dsfr/icons/weather/sparkling-2-line.svg);mask-image:url(dsfr/icons/weather/sparkling-2-line.svg)}
+.fr-icon-refresh-line::before,.fr-icon-refresh-line::after{-webkit-mask-image:url(dsfr/icons/system/refresh-line.svg);mask-image:url(dsfr/icons/system/refresh-line.svg)}
+
+.encart{background:var(--background-default-grey);border:1px solid var(--border-default-grey);padding:2rem;border-radius:.25rem}
+@media (max-width:575.98px){.encart{padding:1.25rem}}
+[hidden]{display:none!important}
+.logo-eae{display:block;width:9rem;height:auto}
+:root:not([data-fr-theme="dark"]) .logo-eae--sombre,[data-fr-theme="dark"] .logo-eae--clair{display:none!important}   /* plus fort que les règles img du DSFR */
+</style>
+</head>
+<body>
+<header role="banner" class="fr-header">
+  <div class="fr-header__body">
+    <div class="fr-container">
+      <div class="fr-header__body-row">
+        <div class="fr-header__brand fr-enlarge-link">
+          <div class="fr-header__brand-top">
+            <div class="fr-header__operator">
+              <img class="logo-eae logo-eae--clair" src="logo-eae.png" width="576" height="200" alt="École de l'air et de l'espace">
+              <img class="logo-eae logo-eae--sombre" src="logo-eae-sombre.png" width="576" height="200" alt="École de l'air et de l'espace">
+            </div>
+            <div class="fr-header__navbar">
+              <button class="fr-btn--menu fr-btn" data-fr-opened="false" aria-controls="menu-modal" aria-haspopup="menu" id="btn-menu" title="Menu">Menu</button>
+            </div>
+          </div>
+          <div class="fr-header__service">
+            <a href="./" title="Accueil – MAP"><p class="fr-header__service-title">MAP</p></a>
+            <p class="fr-header__service-tagline">Monitoring de l'Actualité Planétaire</p>
+          </div>
+        </div>
+        <div class="fr-header__tools">
+          <div class="fr-header__tools-links">
+            <ul class="fr-btns-group">
+              <li><button class="fr-btn fr-btn--display" aria-controls="fr-theme-modal" data-fr-opened="false">Paramètres d'affichage</button></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="fr-header__menu fr-modal" id="menu-modal" aria-labelledby="btn-menu">
+    <div class="fr-container">
+      <button class="fr-btn--close fr-btn" aria-controls="menu-modal" title="Fermer">Fermer</button>
+      <div class="fr-header__menu-links"></div>
+    </div>
+  </div>
+</header>
+
+<main id="contenu" role="main" class="fr-container fr-py-6w">
+  <div class="fr-grid-row fr-grid-row--center">
+    <div class="fr-col-12 fr-col-md-8 fr-col-lg-6">
+      <div id="alerte" class="fr-alert fr-alert--sm fr-mb-4w" role="alert" hidden><p id="alerte-texte"></p></div>
+
+      <!-- Connexion -->
+      <form id="f-connexion" class="encart" novalidate>
+        <h1 class="fr-h3">Connexion à MAP</h1>
+        <p class="fr-text--sm">Outil de veille réservé aux adresses de l'École et aux adresses autorisées par un administrateur.</p>
+        <div class="fr-input-group"><label class="fr-label" for="c-email">Adresse e-mail</label>
+          <input class="fr-input" type="email" id="c-email" name="email" autocomplete="username" required></div>
+        <div class="fr-input-group"><label class="fr-label" for="c-mdp">Mot de passe</label>
+          <input class="fr-input" type="password" id="c-mdp" name="mot_de_passe" autocomplete="current-password" required></div>
+        <ul class="fr-btns-group fr-btns-group--inline-md">
+          <li><button class="fr-btn" type="submit">Se connecter</button></li>
+          <li><button class="fr-btn fr-btn--tertiary-no-outline" type="button" data-mode="oubli">Mot de passe oublié</button></li>
+        </ul>
+        <hr class="fr-mt-2w">
+        <p class="fr-mb-1w">Pas encore de compte ?</p>
+        <button class="fr-btn fr-btn--secondary" type="button" data-mode="inscription">Créer un compte</button>
+      </form>
+
+      <!-- Inscription -->
+      <form id="f-inscription" class="encart" novalidate hidden>
+        <h1 class="fr-h3">Créer un compte</h1>
+        <div class="fr-input-group"><label class="fr-label" for="i-email">Adresse e-mail
+          <span class="fr-hint-text" id="i-aide">Adresse de l'École ou adresse autorisée par un administrateur.</span></label>
+          <input class="fr-input" type="email" id="i-email" name="email" autocomplete="username" required></div>
+        <div class="fr-input-group"><label class="fr-label" for="i-mdp">Mot de passe
+          <span class="fr-hint-text">10 caractères minimum.</span></label>
+          <input class="fr-input" type="password" id="i-mdp" name="mot_de_passe" autocomplete="new-password" minlength="10" required></div>
+        <ul class="fr-btns-group fr-btns-group--inline-md">
+          <li><button class="fr-btn" type="submit">Créer mon compte</button></li>
+          <li><button class="fr-btn fr-btn--tertiary-no-outline" type="button" data-mode="connexion">J'ai déjà un compte</button></li>
+        </ul>
+        <p class="fr-text--xs fr-mb-0">Un e-mail de confirmation vous sera envoyé : votre compte sera actif après avoir ouvert le lien.</p>
+      </form>
+
+      <!-- Mot de passe oublié -->
+      <form id="f-oubli" class="encart" novalidate hidden>
+        <h1 class="fr-h3">Mot de passe oublié</h1>
+        <div class="fr-input-group"><label class="fr-label" for="o-email">Adresse e-mail du compte</label>
+          <input class="fr-input" type="email" id="o-email" name="email" autocomplete="username" required></div>
+        <ul class="fr-btns-group fr-btns-group--inline-md">
+          <li><button class="fr-btn" type="submit">Recevoir un lien</button></li>
+          <li><button class="fr-btn fr-btn--tertiary-no-outline" type="button" data-mode="connexion">Retour à la connexion</button></li>
+        </ul>
+      </form>
+
+      <!-- Nouveau mot de passe (lien reçu par e-mail) -->
+      <form id="f-reinit" class="encart" novalidate hidden>
+        <h1 class="fr-h3">Choisir un nouveau mot de passe</h1>
+        <div class="fr-input-group"><label class="fr-label" for="r-mdp">Nouveau mot de passe
+          <span class="fr-hint-text">10 caractères minimum.</span></label>
+          <input class="fr-input" type="password" id="r-mdp" name="mot_de_passe" autocomplete="new-password" minlength="10" required></div>
+        <button class="fr-btn" type="submit">Enregistrer et me connecter</button>
+      </form>
+    </div>
+  </div>
+</main>
+
+<footer class="fr-footer" role="contentinfo" id="pied">
+  <div class="fr-container">
+    <div class="fr-footer__body">
+      <div class="fr-footer__brand fr-enlarge-link">
+        <a class="fr-footer__brand-link" href="./" title="Retour à l'accueil – MAP">
+          <img class="fr-footer__logo logo-eae logo-eae--clair" src="logo-eae.png" width="576" height="200" alt="École de l'air et de l'espace">
+          <img class="fr-footer__logo logo-eae logo-eae--sombre" src="logo-eae-sombre.png" width="576" height="200" alt="École de l'air et de l'espace">
+        </a>
+      </div>
+      <div class="fr-footer__content">
+        <p class="fr-footer__content-desc">Sources : <span id="srcs">…</span>. Seuls le titre, la source, la date et le lien de chaque article sont repris ; l'article complet s'ouvre sur le site du média.</p>
+        <ul class="fr-footer__content-list">
+          <li class="fr-footer__content-item"><a class="fr-footer__content-link" href="docs">Documentation de l'API</a></li>
+          <li class="fr-footer__content-item"><a class="fr-footer__content-link" href="admin">Administration</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="fr-footer__bottom">
+      <ul class="fr-footer__bottom-list">
+        <li class="fr-footer__bottom-item">
+          <button class="fr-footer__bottom-link fr-icon-theme-fill fr-btn--icon-left" aria-controls="fr-theme-modal" data-fr-opened="false">Paramètres d'affichage</button>
+        </li>
+      </ul>
+      <div class="fr-footer__bottom-copy">
+        <p>Projet pluridisciplinaire – École de l'air et de l'espace. Synthèses rédigées avec Albert, l'IA de l'État.</p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- Paramètres d'affichage (thème clair, sombre ou système), composant officiel du DSFR -->
+<dialog id="fr-theme-modal" class="fr-modal" aria-labelledby="fr-theme-modal-title">
+  <div class="fr-container fr-container--fluid fr-container-md">
+    <div class="fr-grid-row fr-grid-row--center">
+      <div class="fr-col-12 fr-col-md-6 fr-col-lg-4">
+        <div class="fr-modal__body">
+          <div class="fr-modal__header">
+            <button aria-controls="fr-theme-modal" title="Fermer" type="button" class="fr-btn--close fr-btn">Fermer</button>
+          </div>
+          <div class="fr-modal__content">
+            <h2 id="fr-theme-modal-title" class="fr-modal__title">Paramètres d'affichage</h2>
+            <div id="fr-display" class="fr-display">
+              <fieldset class="fr-fieldset" id="display-fieldset">
+                <legend class="fr-fieldset__legend--regular fr-fieldset__legend">Choisissez un thème pour personnaliser l'apparence du site.</legend>
+                <div class="fr-fieldset__element">
+                  <div class="fr-radio-group fr-radio-rich">
+                    <input value="light" type="radio" id="fr-radios-theme-light" name="fr-radios-theme">
+                    <label class="fr-label" for="fr-radios-theme-light">Thème clair</label>
+                    <div class="fr-radio-rich__pictogram">
+                      <svg aria-hidden="true" class="fr-artwork" viewBox="0 0 80 80" width="80px" height="80px">
+                        <use class="fr-artwork-decorative" href="dsfr/artwork/pictograms/environment/sun.svg#artwork-decorative"></use>
+                        <use class="fr-artwork-minor" href="dsfr/artwork/pictograms/environment/sun.svg#artwork-minor"></use>
+                        <use class="fr-artwork-major" href="dsfr/artwork/pictograms/environment/sun.svg#artwork-major"></use>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <div class="fr-fieldset__element">
+                  <div class="fr-radio-group fr-radio-rich">
+                    <input value="dark" type="radio" id="fr-radios-theme-dark" name="fr-radios-theme">
+                    <label class="fr-label" for="fr-radios-theme-dark">Thème sombre</label>
+                    <div class="fr-radio-rich__pictogram">
+                      <svg aria-hidden="true" class="fr-artwork" viewBox="0 0 80 80" width="80px" height="80px">
+                        <use class="fr-artwork-decorative" href="dsfr/artwork/pictograms/environment/moon.svg#artwork-decorative"></use>
+                        <use class="fr-artwork-minor" href="dsfr/artwork/pictograms/environment/moon.svg#artwork-minor"></use>
+                        <use class="fr-artwork-major" href="dsfr/artwork/pictograms/environment/moon.svg#artwork-major"></use>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <div class="fr-fieldset__element">
+                  <div class="fr-radio-group fr-radio-rich">
+                    <input value="system" type="radio" id="fr-radios-theme-system" name="fr-radios-theme">
+                    <label class="fr-label" for="fr-radios-theme-system">Système
+                      <span class="fr-hint-text">Utilise les paramètres système</span></label>
+                    <div class="fr-radio-rich__pictogram">
+                      <svg aria-hidden="true" class="fr-artwork" viewBox="0 0 80 80" width="80px" height="80px">
+                        <use class="fr-artwork-decorative" href="dsfr/artwork/pictograms/system/system.svg#artwork-decorative"></use>
+                        <use class="fr-artwork-minor" href="dsfr/artwork/pictograms/system/system.svg#artwork-minor"></use>
+                        <use class="fr-artwork-major" href="dsfr/artwork/pictograms/system/system.svg#artwork-major"></use>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              </fieldset>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script type="module" src="dsfr/dsfr.module.min.js"></script>
+<script nomodule src="dsfr/dsfr.nomodule.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const params=new URLSearchParams(location.search);
+const suite=(params.get("suite")||"/").startsWith("/")&&!(params.get("suite")||"").startsWith("//")?(params.get("suite")||"/"):"/";   // pas de redirection vers un autre site
+
+function mode(nom){
+  ["connexion","inscription","oubli","reinit"].forEach(m=>$("#f-"+m).hidden=m!==nom);
+  $("#f-"+nom).querySelector("input")?.focus();
+}
+function alerte(texte,type="error"){
+  $("#alerte").className=`fr-alert fr-alert--sm fr-alert--${type} fr-mb-4w`;
+  $("#alerte-texte").textContent=texte; $("#alerte").hidden=false;
+}
+async function envoyer(chemin,corps){
+  const r=await fetch("api/compte/"+chemin,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corps)});
+  let d={}; try{d=await r.json()}catch{}
+  if(!r.ok){const m=Array.isArray(d.detail)?"Vérifiez les champs saisis.":(d.detail||"Erreur "+r.status);throw new Error(m)}
+  return d;
+}
+function formulaire(id,action){
+  $(id).addEventListener("submit",async e=>{
+    e.preventDefault(); const b=e.target.querySelector("[type=submit]"); b.disabled=true;
+    try{await action(Object.fromEntries(new FormData(e.target)))}catch(err){alerte(err.message)}finally{b.disabled=false}
+  });
+}
+document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{$("#alerte").hidden=true;mode(b.dataset.mode)}));
+
+formulaire("#f-connexion",async d=>{await envoyer("connexion",d); location.href=suite});
+formulaire("#f-inscription",async d=>{const r=await envoyer("inscription",d); mode("connexion"); alerte(r.message,"success")});
+formulaire("#f-oubli",async d=>{const r=await envoyer("oubli",d); mode("connexion"); alerte(r.message,"info")});
+formulaire("#f-reinit",async d=>{await envoyer("reinitialiser",{...d,jeton:params.get("jeton")}); location.href="/"});
+
+if(params.get("jeton")) mode("reinit");
+if(params.get("erreur")==="lien") alerte("Ce lien a expiré ou a déjà servi. Connectez-vous, ou recréez votre compte pour recevoir un nouveau lien.");
+</script>
+</body>
+</html>

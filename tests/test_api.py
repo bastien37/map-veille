@@ -10,6 +10,7 @@ sys.path.insert(0, str(RACINE / "collecteur"))
 sys.path.insert(0, str(RACINE))
 import collect  # noqa: E402
 from serveur import app as serveur  # noqa: E402
+from conftest import connecter  # noqa: E402
 
 
 @pytest.fixture
@@ -17,7 +18,19 @@ def client(tmp_path, monkeypatch):
     base_test = tmp_path / "map.sqlite"
     collect.main(["--base", str(base_test), "--migrer", str(tmp_path / "rien.json"), "--hors-ligne"])
     monkeypatch.setattr(serveur, "BASE", base_test)
-    return TestClient(serveur.app)
+    monkeypatch.setenv("MAP_DOMAINES_AUTORISES", "ecole.test")
+    return connecter(TestClient(serveur.app), base_test, "lecteur@ecole.test")
+
+
+def test_connexion_obligatoire(tmp_path, monkeypatch):
+    base_test = tmp_path / "map.sqlite"
+    collect.main(["--base", str(base_test), "--migrer", str(tmp_path / "rien.json"), "--hors-ligne"])
+    monkeypatch.setattr(serveur, "BASE", base_test)
+    anonyme = TestClient(serveur.app)
+    assert anonyme.get("/api/articles").status_code == 401
+    r = anonyme.get("/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/connexion"
+    assert anonyme.get("/connexion").status_code == 200
 
 
 def test_referentiel(client):

@@ -6,3 +6,6 @@ __pycache__/
 donnees/*.sqlite
 donnees/*.sqlite-*
 *.log
+
+# Réglages et secrets du poste ou du serveur
+.env

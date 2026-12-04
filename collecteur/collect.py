@@ -288,6 +288,7 @@ def main(argv=None):
     ap.add_argument("--migrer", default=str(base.ANCIEN_JSON),
                     help="ancien data.json repris si la base est vide (migration)")
     args = ap.parse_args(argv)
+    base.charger_env()   # clé Albert, envoi d'e-mails… (fichier .env)
 
     ref = referentiels()
 
@@ -338,6 +339,7 @@ def main(argv=None):
         try:
             for jour, n in synthese.generer(cx, MAINTENANT):
                 print(f"Synthèse Albert du {jour} : {n} articles résumés.")
+                print(f"Synthèse envoyée par e-mail à {synthese.diffuser(cx, jour)} abonné(s).")
         except Exception as e:   # l'IA en panne ne doit pas faire échouer la collecte
             print(f"[erreur] Synthèse Albert : {e}")
     elif not args.hors_ligne:

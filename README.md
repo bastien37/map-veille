@@ -101,9 +101,32 @@ Sur Alwaysdata, ajouter `ALBERT_API_KEY` dans les variables d'environnement de l
 
 Le site public utilise le [Système de design de l'État](https://www.systeme-de-design.gouv.fr/) (DSFR v1.15.4), servi localement depuis `site/dsfr/` (seuls les fichiers utilisés : CSS, JS, police Marianne, icônes). Thèmes clair et sombre via « Paramètres d'affichage ». Mise en page : filtres en haut, carte à gauche, onglets « Fil d'actualité » et « Synthèse du jour » à droite ; tout s'empile sur téléphone.
 
+## Comptes utilisateurs
+
+Le site et l'API sont réservés aux utilisateurs connectés (adresse e-mail et mot de passe).
+
+- **Qui peut s'inscrire** : les adresses des domaines de `MAP_DOMAINES_AUTORISES` (par exemple `ecole-air.fr`), les adresses ajoutées par un administrateur, et l'administrateur par défaut `MAP_ADMIN_EMAIL`.
+- **Inscription** : un e-mail de confirmation est envoyé ; le compte est actif après l'ouverture du lien (valable 24 h). Cela prouve que l'adresse appartient bien à la personne.
+- **Mot de passe oublié** : lien par e-mail, valable 1 h. Après 8 essais ratés en 15 minutes, la connexion est bloquée 15 minutes pour cette adresse.
+- **Mon compte** (en haut du site) : recevoir ou non la **synthèse par e-mail après chaque collecte**, et se déconnecter.
+- Les mots de passe sont hachés (scrypt) ; la session dure 30 jours (cookie `HttpOnly`). Retirer une adresse ou un domaine coupe aussi les sessions ouvertes.
+
+### Le fichier .env
+
+Les réglages sont dans un fichier `.env` à la racine (modèle : `.env.exemple`). Il n'est **jamais** versionné dans Git. Le serveur et la collecte le lisent ; une variable déjà définie dans l'environnement est prioritaire.
+
+| Variable | Rôle |
+|---|---|
+| `MAP_ADMIN_EMAIL` | Administrateur par défaut |
+| `MAP_DOMAINES_AUTORISES` | Domaines autorisés à s'inscrire, séparés par des virgules |
+| `MAP_URL` | Adresse publique du site, utilisée dans les liens des e-mails |
+| `SMTP_HOTE`, `SMTP_PORT` | Serveur d'envoi. Alwaysdata : `smtp-NOM.alwaysdata.net`, port `465`. Sans `SMTP_HOTE`, les e-mails sont affichés dans la console (développement) |
+| `MAP_EXPEDITEUR` | Adresse d'envoi, à créer dans Alwaysdata > E-mails > Adresses |
+| `SMTP_UTILISATEUR`, `SMTP_MOT_DE_PASSE` | Facultatifs : Alwaysdata n'exige pas d'authentification depuis un site ou une tâche planifiée hébergés chez lui |
+
 ## Interface d'administration
 
-Une console web, réservée à l'équipe, est disponible sur **http://localhost:8000/admin**. Elle a cinq onglets :
+Une console web, réservée à l'équipe, est disponible sur **http://localhost:8000/admin**. Elle a six onglets :
 
 - **Tableau de bord** : chiffres clés, articles visibles par zone et par thème, activité de chaque source.
 - **À trier** : les articles que le tri automatique n'a pas su classer. On choisit leur zone et leur thème puis on clique sur « Classer » : l'article apparaît aussitôt sur le site. « Masquer » écarte un article hors sujet (actualité française, culture…).
@@ -111,19 +134,9 @@ Une console web, réservée à l'équipe, est disponible sur **http://localhost:
 - **Sources** : la liste des sources, avec pour chacune son dernier passage (ok ou erreur) et son nombre d'articles. On peut en ajouter, les modifier, les activer ou les désactiver d'un clic, et les supprimer (leurs articles déjà collectés restent). Le bouton « Tester sans enregistrer » interroge une source et montre un aperçu des articles et de leur classement, sans rien écrire dans la base : pratique pour vérifier l'adresse d'un nouveau flux RSS.
 - **Collectes** : bouton « Lancer la collecte » et journal des passages, avec l'état et le message d'erreur de chaque source.
 
-L'accès est protégé par un mot de passe. L'identifiant est `admin`, et le mot de passe est celui de la variable d'environnement `MAP_ADMIN_MOT_DE_PASSE`. Sans cette variable, l'administration est désactivée.
+- **Utilisateurs** : comptes (nommer ou retirer un administrateur, supprimer un compte), adresses autorisées hors domaine de l'École, et statistiques de fréquentation : visites par heure de la journée, par jour de la semaine et par jour, sur 7 jours à 1 an.
 
-```powershell
-# PowerShell, dans le dossier map-veille
-$env:MAP_ADMIN_MOT_DE_PASSE = "un-mot-de-passe-long"
-uv run uvicorn serveur.app:app --reload
-```
-```bash
-# Linux ou Git Bash
-MAP_ADMIN_MOT_DE_PASSE="un-mot-de-passe-long" uv run uvicorn serveur.app:app --reload
-```
-
-Le mot de passe n'est jamais écrit dans le code ni dans Git. En production, le site doit être servi en **HTTPS**, sinon le mot de passe circule en clair sur le réseau.
+L'administration est réservée aux comptes administrateurs : l'adresse `MAP_ADMIN_EMAIL` du fichier `.env` (administrateur par défaut, qui le reste toujours), et les comptes qu'un administrateur a nommés. En production, le site doit être servi en **HTTPS**.
 
 Les mêmes actions existent en ligne de commande avec `collecteur/admin.py` (voir plus haut).
 
@@ -189,7 +202,7 @@ Un code de zone ou de thème inconnu renvoie une erreur 422. Si la base n'existe
 
 Le site a maintenant besoin d'un **serveur qui exécute Python** : GitHub Pages, qui ne sert que des fichiers statiques, ne convient plus. Il faut :
 
-1. **Le serveur web**, lancé en permanence, avec la variable `MAP_ADMIN_MOT_DE_PASSE` définie pour activer l'administration :
+1. **Le serveur web**, lancé en permanence, avec un fichier `.env` complété (voir « Comptes utilisateurs ») :
    ```bash
    uv run uvicorn serveur.app:app --host 0.0.0.0 --port 8000
    ```
@@ -222,10 +235,11 @@ Sur Alwaysdata, on n'installe pas uv (66 Mo, trop pour l'offre gratuite). On uti
 3. **Web > Sites > Ajouter un site**, type **Programme utilisateur** :
    - commande : `/home/NOM/map-veille/.venv/bin/uvicorn serveur.app:app --host $IP --port $PORT`
    - répertoire de travail : `/home/NOM/map-veille`
-   - variable d'environnement : `MAP_ADMIN_MOT_DE_PASSE=...`
-4. **Avancé > Tâches planifiées**, une commande chaque jour (`15 6 * * *`) :
+   - les réglages sont lus dans `/home/NOM/map-veille/.env` : le créer en SSH à partir de `.env.exemple` (`cp .env.exemple .env`, puis `nano .env`)
+4. **E-mails > Adresses** : créer l'adresse d'envoi (`MAP_EXPEDITEUR`), par exemple `map@NOM.alwaysdata.net`.
+5. **Avancé > Tâches planifiées**, une commande chaque jour (`15 6 * * *`) ; elle lit le même `.env` et envoie la synthèse aux abonnés :
    `cd /home/NOM/map-veille && .venv/bin/python collecteur/collect.py`
-5. **Mise à jour** du code :
+6. **Mise à jour** du code :
    ```bash
    cd ~/map-veille && git pull && .venv/bin/python -m pip install -r requirements.txt
    ```

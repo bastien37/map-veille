@@ -10,8 +10,9 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE / "collecteur"))
 sys.path.insert(0, str(RACINE))
 import collect  # noqa: E402
-from serveur import admin  # noqa: E402
+from serveur import admin, comptes  # noqa: E402
 from serveur import app as serveur  # noqa: E402
+from conftest import connecter  # noqa: E402
 
 MDP = "mot-de-passe-de-test"
 AUTH = ("admin", MDP)
@@ -24,20 +25,22 @@ def client(tmp_path, monkeypatch):
     collect.main(["--base", str(base_test), "--migrer", str(tmp_path / "rien.json"),
                   "--fichiers", f"Test={TESTS / 'flux_test_rss.xml'}", f"Atom={TESTS / 'flux_test_atom.xml'}"])
     monkeypatch.setattr(serveur, "BASE", base_test)
-    monkeypatch.setenv("MAP_ADMIN_MOT_DE_PASSE", MDP)
-    return TestClient(serveur.app)
+    monkeypatch.setenv("MAP_ADMIN_EMAIL", "chef@ecole.test")
+    return connecter(TestClient(serveur.app), base_test, "chef@ecole.test")
 
 
 # ---------- accès ----------
-def test_acces_refuse_sans_mot_de_passe(client):
-    assert client.get("/admin").status_code == 401
-    assert client.get("/api/admin/tableau").status_code == 401
-    assert client.get("/api/admin/tableau", auth=("admin", "faux")).status_code == 401
+def test_acces_refuse_sans_connexion(client):
+    anonyme = TestClient(serveur.app)
+    assert anonyme.get("/admin", follow_redirects=False).headers["location"] == "/connexion?suite=/admin"
+    assert anonyme.get("/api/admin/tableau").status_code == 401
 
 
-def test_administration_desactivee_sans_variable(client, monkeypatch):
-    monkeypatch.delenv("MAP_ADMIN_MOT_DE_PASSE")
-    assert client.get("/api/admin/tableau", auth=AUTH).status_code == 503
+def test_acces_refuse_aux_non_administrateurs(client, monkeypatch):
+    monkeypatch.setenv("MAP_DOMAINES_AUTORISES", "ecole.test")
+    lecteur = connecter(TestClient(serveur.app), serveur.BASE, "lecteur@ecole.test")
+    assert lecteur.get("/api/admin/tableau").status_code == 403
+    assert lecteur.get("/admin").status_code == 403
 
 
 def test_page_admin(client):
@@ -157,7 +160,7 @@ def test_collecte_ne_verrouille_pas_pendant_le_reseau(tmp_path, monkeypatch):
 def test_connexion_utilisable_depuis_un_autre_thread(client):
     """FastAPI ouvre la dépendance dans un thread et exécute la route dans un autre."""
     import threading
-    gen = admin.connexion_ecriture()
+    gen = comptes.connexion_ecriture()
     ouverte = {}
     t = threading.Thread(target=lambda: ouverte.update(cx=next(gen)))
     t.start()

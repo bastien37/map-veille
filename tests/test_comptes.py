@@ -1,0 +1,137 @@
+"""Tests des comptes utilisateurs (serveur/comptes.py) et de l'envoi de la synthèse. Sans réseau."""
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+RACINE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RACINE / "collecteur"))
+sys.path.insert(0, str(RACINE))
+import base  # noqa: E402
+import courriel  # noqa: E402
+import synthese  # noqa: E402
+from serveur import app as serveur  # noqa: E402
+from serveur import comptes  # noqa: E402
+from conftest import connecter  # noqa: E402
+
+MDP = "un-mot-de-passe-solide"
+
+
+@pytest.fixture
+def boite(monkeypatch):
+    """Remplace l'envoi d'e-mails : les messages sont gardés dans une liste."""
+    envoyes = []
+
+    def envoyer(destinataires, sujet, texte):
+        envoyes.extend({"a": d, "sujet": sujet, "texte": texte} for d in destinataires)
+        return len(list(destinataires))
+    monkeypatch.setattr(courriel, "envoyer", envoyer)
+    return envoyes
+
+
+@pytest.fixture
+def chemin(tmp_path, monkeypatch):
+    c = tmp_path / "map.sqlite"
+    base.ouvrir(c).close()
+    monkeypatch.setattr(serveur, "BASE", c)
+    monkeypatch.setenv("MAP_DOMAINES_AUTORISES", "ecole.test")
+    monkeypatch.setenv("MAP_ADMIN_EMAIL", "chef@ailleurs.test")
+    monkeypatch.setenv("MAP_URL", "https://map.exemple")
+    comptes._echecs.clear()
+    return c
+
+
+def lien(message):
+    return re.search(r"https://map\.exemple(\S+)", message["texte"]).group(1)
+
+
+def test_mot_de_passe_hache():
+    h = comptes.hacher_mdp(MDP)
+    assert MDP not in h and comptes.verifier_mdp(MDP, h) and not comptes.verifier_mdp("autre-chose", h)
+
+
+def test_inscription_confirmation_connexion(chemin, boite):
+    c = TestClient(serveur.app)
+    assert c.post("/api/compte/inscription", json={"email": "Eleve@Ecole.test", "mot_de_passe": MDP}).status_code == 200
+    # pas encore confirmé : connexion refusée, un nouveau lien est envoyé
+    assert c.post("/api/compte/connexion", json={"email": "eleve@ecole.test", "mot_de_passe": MDP}).status_code == 403
+    assert len(boite) == 2 and boite[0]["a"] == "eleve@ecole.test"
+    r = c.get(lien(boite[-1]), follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/" and comptes.COOKIE in r.cookies
+    assert c.get("/api/compte").json() == {"email": "eleve@ecole.test", "admin": False, "recoit_synthese": False}
+    assert c.get(lien(boite[-1]), follow_redirects=False).headers["location"] == "/connexion?erreur=lien"   # usage unique
+    c.post("/api/compte/deconnexion")
+    assert c.get("/api/compte").status_code == 401
+    assert c.post("/api/compte/connexion", json={"email": "eleve@ecole.test", "mot_de_passe": MDP}).status_code == 200
+
+
+def test_adresses_refusees_et_autorisees_par_un_admin(chemin, boite):
+    c = TestClient(serveur.app)
+    assert c.post("/api/compte/inscription", json={"email": "x@gmail.com", "mot_de_passe": MDP}).status_code == 403
+    assert c.post("/api/compte/inscription", json={"email": "eleve@ecole.test", "mot_de_passe": "court"}).status_code == 422
+    admin = connecter(TestClient(serveur.app), chemin, "chef@ailleurs.test")   # admin par défaut, hors domaine
+    assert admin.get("/api/compte").json()["admin"] is True
+    assert admin.post("/api/admin/adresses", json={"email": "Prof@Gmail.com"}).status_code == 201
+    assert c.post("/api/compte/inscription", json={"email": "prof@gmail.com", "mot_de_passe": MDP}).status_code == 200
+    # retirer l'adresse coupe l'accès, même avec une session ouverte
+    prof = connecter(TestClient(serveur.app), chemin, "prof@gmail.com")
+    assert prof.get("/api/compte").status_code == 200
+    assert admin.delete("/api/admin/adresses/prof@gmail.com").status_code == 204
+    assert prof.get("/api/compte").status_code == 401
+
+
+def test_nommer_un_administrateur(chemin, boite):
+    admin = connecter(TestClient(serveur.app), chemin, "chef@ailleurs.test")
+    eleve = connecter(TestClient(serveur.app), chemin, "eleve@ecole.test")
+    assert eleve.get("/api/admin/utilisateurs").status_code == 403
+    liste = admin.get("/api/admin/utilisateurs").json()
+    ids = {u["email"]: u["id"] for u in liste["utilisateurs"]}
+    assert all("mdp_hash" not in u for u in liste["utilisateurs"])
+    assert admin.patch(f"/api/admin/utilisateurs/{ids['eleve@ecole.test']}", json={"admin": True}).status_code == 200
+    assert eleve.get("/api/admin/utilisateurs").status_code == 200
+    # l'admin par défaut ne peut être ni rétrogradé ni supprimé
+    assert eleve.patch(f"/api/admin/utilisateurs/{ids['chef@ailleurs.test']}", json={"admin": False}).status_code == 422
+    assert eleve.delete(f"/api/admin/utilisateurs/{ids['chef@ailleurs.test']}").status_code == 422
+
+
+def test_mot_de_passe_oublie(chemin, boite):
+    connecter(TestClient(serveur.app), chemin, "eleve@ecole.test")
+    c = TestClient(serveur.app)
+    assert c.post("/api/compte/oubli", json={"email": "inconnu@ecole.test"}).status_code == 200 and not boite
+    c.post("/api/compte/oubli", json={"email": "eleve@ecole.test"})
+    jeton = lien(boite[-1]).split("jeton=")[1]
+    assert c.post("/api/compte/reinitialiser", json={"jeton": jeton, "mot_de_passe": "nouveau-mot-de-passe"}).status_code == 200
+    assert c.post("/api/compte/reinitialiser", json={"jeton": jeton, "mot_de_passe": "encore-un-autre"}).status_code == 400
+    assert c.post("/api/compte/connexion", json={"email": "eleve@ecole.test", "mot_de_passe": "nouveau-mot-de-passe"}).status_code == 200
+
+
+def test_trop_d_essais(chemin, boite):
+    connecter(TestClient(serveur.app), chemin, "eleve@ecole.test")
+    c = TestClient(serveur.app)
+    codes = [c.post("/api/compte/connexion", json={"email": "eleve@ecole.test", "mot_de_passe": "faux-faux-faux"}).status_code
+             for _ in range(9)]
+    assert codes[:8] == [401] * 8 and codes[8] == 429
+
+
+def test_visites_et_preferences(chemin, boite):
+    admin = connecter(TestClient(serveur.app), chemin, "chef@ailleurs.test")
+    assert admin.patch("/api/compte", json={"recoit_synthese": True}).json()["recoit_synthese"] is True
+    admin.get("/api/compte")   # moins de 30 min après la connexion : pas de nouvelle visite
+    visites = admin.get("/api/admin/visites", params={"jours": 7}).json()["visites"]
+    assert len(visites) == 1
+
+
+def test_synthese_envoyee_aux_abonnes(chemin, boite):
+    cx = base.ouvrir(chemin)
+    for email, abonne in (("a@ecole.test", 1), ("b@ecole.test", 0), ("c@ecole.test", 1)):
+        cx.execute("INSERT INTO utilisateurs (email, mdp_hash, confirme, recoit_synthese, cree) VALUES (?, 'x', 1, ?, '')",
+                   (email, abonne))
+    cx.execute("INSERT INTO syntheses VALUES ('2026-12-04', 'À retenir.', 'm', 12, '')")
+    cx.commit()
+    assert synthese.diffuser(cx, "2026-12-04") == 2
+    assert {m["a"] for m in boite} == {"a@ecole.test", "c@ecole.test"}
+    assert "04/12/2026" in boite[0]["sujet"] and "https://map.exemple" in boite[0]["texte"]
+    cx.close()

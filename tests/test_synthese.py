@@ -12,6 +12,7 @@ sys.path.insert(0, str(RACINE))
 import base  # noqa: E402
 import synthese  # noqa: E402
 from serveur import app as serveur  # noqa: E402
+from conftest import connecter  # noqa: E402
 
 
 MAINTENANT = datetime.now(timezone.utc).replace(microsecond=0)
@@ -94,7 +95,8 @@ def test_generer_puis_ignorer_si_fil_inchange(base_test, monkeypatch):
 
 def test_route_resume(base_test, monkeypatch):
     monkeypatch.setattr(serveur, "BASE", base_test)
-    client = TestClient(serveur.app)
+    monkeypatch.setenv("MAP_DOMAINES_AUTORISES", "ecole.test")
+    client = connecter(TestClient(serveur.app), base_test, "lecteur@ecole.test")
     assert client.get("/api/resume").json() == {"jours": [], "synthese": None}
 
     cx = base.ouvrir(base_test)

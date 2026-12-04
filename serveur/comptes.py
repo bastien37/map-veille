@@ -1,0 +1,407 @@
+"""
+MAP – Comptes utilisateurs : inscription, connexion, mot de passe oublié, préférences, administrateurs.
+
+- Le site et l'API sont réservés aux utilisateurs connectés (cookie de session « map_session », 30 jours).
+- Peuvent s'inscrire : les adresses des domaines de MAP_DOMAINES_AUTORISES (ex. « ecole-air.fr »),
+  les adresses ajoutées par un administrateur et l'administrateur par défaut (MAP_ADMIN_EMAIL).
+  L'inscription est confirmée par un lien envoyé à l'adresse, pour prouver qu'elle appartient bien à la personne.
+- Administrateurs : MAP_ADMIN_EMAIL (toujours administrateur), plus les comptes nommés par un administrateur.
+- Mots de passe : hachés avec scrypt (bibliothèque standard), jamais stockés en clair.
+- Les liens des e-mails utilisent MAP_URL (adresse publique du site), jamais l'en-tête Host de la requête.
+"""
+import hashlib
+import os
+import re
+import secrets
+import threading
+import time
+from datetime import timedelta
+from pathlib import Path
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse, RedirectResponse
+from pydantic import BaseModel
+
+import base
+import courriel
+
+RACINE = Path(__file__).resolve().parent.parent
+PAGE_CONNEXION = RACINE / "site" / "connexion.html"
+COOKIE = "map_session"
+DUREE_SESSION = timedelta(days=30)
+DUREE_LIEN = {"confirmation": timedelta(hours=24), "reinitialisation": timedelta(hours=1)}
+MDP_MIN = 10
+ECART_VISITES = timedelta(minutes=30)   # une visite comptée au plus toutes les 30 min par utilisateur
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+routeur = APIRouter()
+
+
+# ---------------------------------------------------------------------------
+# Base et réglages
+# ---------------------------------------------------------------------------
+def chemin_base() -> Path:
+    from serveur import app   # lu à chaque appel : les tests peuvent changer la base
+    return Path(app.BASE)
+
+
+def connexion_ecriture():
+    # multi_thread : FastAPI ouvre cette dépendance et exécute la route dans deux threads différents
+    cx = base.ouvrir(chemin_base(), multi_thread=True)   # crée ou migre la base si besoin
+    try:
+        yield cx
+    finally:
+        cx.close()
+
+
+def admin_par_defaut() -> str:
+    return os.environ.get("MAP_ADMIN_EMAIL", "").strip().lower()
+
+
+def domaines() -> list:
+    return [d.strip().lower().lstrip("@") for d in os.environ.get("MAP_DOMAINES_AUTORISES", "").split(",")
+            if d.strip()]
+
+
+def url_site() -> str:
+    return os.environ.get("MAP_URL", "http://localhost:8000").rstrip("/")
+
+
+def autorisee(cx, email: str) -> bool:
+    return (email == admin_par_defaut() or email.rsplit("@", 1)[-1] in domaines()
+            or cx.execute("SELECT 1 FROM adresses_autorisees WHERE email = ?", (email,)).fetchone() is not None)
+
+
+def normaliser_email(email: str) -> str:
+    email = (email or "").strip().lower()
+    if not EMAIL.match(email) or len(email) > 254:
+        raise HTTPException(422, "Adresse e-mail invalide.")
+    return email
+
+
+def _h(jeton: str) -> str:
+    return hashlib.sha256(jeton.encode()).hexdigest()
+
+
+def _iso(delta=timedelta(0)) -> str:
+    return (base.maintenant_utc() + delta).isoformat()
+
+
+# ---------------------------------------------------------------------------
+# Mots de passe
+# ---------------------------------------------------------------------------
+def hacher_mdp(mdp: str) -> str:
+    sel = os.urandom(16)
+    h = hashlib.scrypt(mdp.encode(), salt=sel, n=2 ** 14, r=8, p=1, dklen=32)
+    return f"scrypt$16384$8$1${sel.hex()}${h.hex()}"
+
+
+def verifier_mdp(mdp: str, stocke: str) -> bool:
+    try:
+        _, n, r, p, sel, h = stocke.split("$")
+        calcule = hashlib.scrypt(mdp.encode(), salt=bytes.fromhex(sel), n=int(n), r=int(r), p=int(p), dklen=32)
+    except (ValueError, TypeError):
+        return False
+    return secrets.compare_digest(calcule.hex(), h)
+
+
+def valider_mdp(mdp: str):
+    if len(mdp or "") < MDP_MIN:
+        raise HTTPException(422, f"Le mot de passe doit faire au moins {MDP_MIN} caractères.")
+
+
+# Limite les essais de mot de passe : 8 échecs en 15 minutes bloquent l'adresse 15 minutes.
+_echecs: dict = {}
+_verrou_echecs = threading.Lock()
+
+
+def _trop_d_echecs(email: str) -> bool:
+    with _verrou_echecs:
+        recents = [t for t in _echecs.get(email, []) if t > time.time() - 900]
+        _echecs[email] = recents
+        return len(recents) >= 8
+
+
+def _noter_echec(email: str):
+    with _verrou_echecs:
+        _echecs.setdefault(email, []).append(time.time())
+
+
+# ---------------------------------------------------------------------------
+# Sessions, jetons envoyés par e-mail, visites
+# ---------------------------------------------------------------------------
+def ouvrir_session(cx, request: Request, response: Response, utilisateur_id: int):
+    jeton = secrets.token_urlsafe(32)
+    cx.execute("INSERT INTO sessions VALUES (?, ?, ?)", (_h(jeton), utilisateur_id, _iso(DUREE_SESSION)))
+    noter_visite(cx, cx.execute("SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)).fetchone(),
+                 forcer=True)
+    cx.commit()
+    https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    response.set_cookie(COOKIE, jeton, max_age=int(DUREE_SESSION.total_seconds()), httponly=True,
+                        samesite="lax", secure=https, path="/")
+
+
+def creer_jeton(cx, utilisateur_id: int, type_: str) -> str:
+    jeton = secrets.token_urlsafe(32)
+    cx.execute("DELETE FROM jetons WHERE utilisateur_id = ? AND type = ?", (utilisateur_id, type_))
+    cx.execute("INSERT INTO jetons VALUES (?, ?, ?, ?)", (_h(jeton), utilisateur_id, type_, _iso(DUREE_LIEN[type_])))
+    cx.commit()
+    return jeton
+
+
+def utiliser_jeton(cx, jeton: str, type_: str):
+    """Renvoie l'utilisateur du jeton s'il est valable, et le supprime (un lien ne sert qu'une fois)."""
+    ligne = cx.execute("""SELECT u.* FROM jetons j JOIN utilisateurs u ON u.id = j.utilisateur_id
+                          WHERE j.jeton_hash = ? AND j.type = ? AND j.expire > ?""",
+                       (_h(jeton or ""), type_, _iso())).fetchone()
+    if ligne:
+        cx.execute("DELETE FROM jetons WHERE jeton_hash = ?", (_h(jeton),))
+        cx.commit()
+    return ligne
+
+
+def noter_visite(cx, u, forcer: bool = False):
+    maintenant = base.maintenant_utc()
+    if forcer or not u["derniere_visite"] or u["derniere_visite"] < (maintenant - ECART_VISITES).isoformat():
+        cx.execute("INSERT INTO visites (utilisateur_id, date) VALUES (?, ?)", (u["id"], maintenant.isoformat()))
+        cx.execute("UPDATE utilisateurs SET derniere_visite = ? WHERE id = ?", (maintenant.isoformat(), u["id"]))
+        cx.commit()
+
+
+def utilisateur_courant(request: Request, cx):
+    jeton = request.cookies.get(COOKIE)
+    if not jeton:
+        return None
+    u = cx.execute("""SELECT u.* FROM sessions s JOIN utilisateurs u ON u.id = s.utilisateur_id
+                      WHERE s.jeton_hash = ? AND s.expire > ? AND u.confirme = 1""",
+                   (_h(jeton), _iso())).fetchone()
+    # un accès retiré par l'administration (domaine ou adresse) coupe aussi les sessions ouvertes
+    return u if u and autorisee(cx, u["email"]) else None
+
+
+def est_admin(u) -> bool:
+    return bool(u["admin"]) or u["email"] == admin_par_defaut()
+
+
+def utilisateur(request: Request, cx=Depends(connexion_ecriture)):
+    u = utilisateur_courant(request, cx)
+    if not u:
+        raise HTTPException(401, "Connexion requise.")
+    return u
+
+
+def administrateur(u=Depends(utilisateur)):
+    if not est_admin(u):
+        raise HTTPException(403, "Réservé aux administrateurs.")
+    return u
+
+
+# ---------------------------------------------------------------------------
+# Pages
+# ---------------------------------------------------------------------------
+@routeur.get("/connexion", include_in_schema=False)
+def page_connexion():
+    return FileResponse(PAGE_CONNEXION, headers={"Cache-Control": "no-store"})
+
+
+# ---------------------------------------------------------------------------
+# Inscription, connexion, mot de passe oublié
+# ---------------------------------------------------------------------------
+class Identifiants(BaseModel):
+    email: str
+    mot_de_passe: str
+
+
+class Adresse(BaseModel):
+    email: str
+
+
+class Reinitialisation(BaseModel):
+    jeton: str
+    mot_de_passe: str
+
+
+def _envoyer_confirmation(cx, u):
+    lien = f"{url_site()}/api/compte/confirmer?jeton={creer_jeton(cx, u['id'], 'confirmation')}"
+    courriel.envoyer([u["email"]], "MAP – Confirmez votre adresse",
+                     f"Bonjour,\n\nPour activer votre compte MAP, ouvrez ce lien (valable 24 h) :\n{lien}\n\n"
+                     "Si vous n'avez pas demandé de compte, ignorez ce message.")
+
+
+@routeur.post("/api/compte/inscription", tags=["compte"], summary="Créer un compte (confirmation par e-mail)")
+def inscription(saisie: Identifiants, cx=Depends(connexion_ecriture)):
+    email = normaliser_email(saisie.email)
+    if not autorisee(cx, email):
+        d = domaines()
+        raise HTTPException(403, "Adresse non autorisée. MAP est réservé aux adresses "
+                                 + (" ou ".join("@" + x for x in d) + " " if d else "")
+                                 + "et aux adresses autorisées par un administrateur.")
+    valider_mdp(saisie.mot_de_passe)
+    message = {"message": f"Un e-mail de confirmation a été envoyé à {email}. "
+                          "Ouvrez le lien qu'il contient pour activer votre compte."}
+    u = cx.execute("SELECT * FROM utilisateurs WHERE email = ?", (email,)).fetchone()
+    if u and u["confirme"]:
+        return message   # même réponse : ne révèle pas qui a déjà un compte
+    if u:
+        cx.execute("UPDATE utilisateurs SET mdp_hash = ? WHERE id = ?", (hacher_mdp(saisie.mot_de_passe), u["id"]))
+    else:
+        cx.execute("INSERT INTO utilisateurs (email, mdp_hash, cree) VALUES (?, ?, ?)",
+                   (email, hacher_mdp(saisie.mot_de_passe), _iso()))
+    cx.commit()
+    _envoyer_confirmation(cx, cx.execute("SELECT * FROM utilisateurs WHERE email = ?", (email,)).fetchone())
+    return message
+
+
+@routeur.get("/api/compte/confirmer", tags=["compte"], summary="Lien de confirmation reçu par e-mail")
+def confirmer(request: Request, jeton: str = "", cx=Depends(connexion_ecriture)):
+    u = utiliser_jeton(cx, jeton, "confirmation")
+    if not u:
+        return RedirectResponse("/connexion?erreur=lien", 303)
+    cx.execute("UPDATE utilisateurs SET confirme = 1 WHERE id = ?", (u["id"],))
+    reponse = RedirectResponse("/", 303)
+    ouvrir_session(cx, request, reponse, u["id"])
+    return reponse
+
+
+@routeur.post("/api/compte/connexion", tags=["compte"], summary="Se connecter")
+def connexion(saisie: Identifiants, request: Request, response: Response, cx=Depends(connexion_ecriture)):
+    email = (saisie.email or "").strip().lower()
+    if _trop_d_echecs(email):
+        raise HTTPException(429, "Trop d'essais. Réessayez dans 15 minutes ou utilisez « Mot de passe oublié ».")
+    u = cx.execute("SELECT * FROM utilisateurs WHERE email = ?", (email,)).fetchone()
+    if not u or not verifier_mdp(saisie.mot_de_passe, u["mdp_hash"]):
+        _noter_echec(email)
+        raise HTTPException(401, "Adresse ou mot de passe incorrect.")
+    if not autorisee(cx, email):
+        raise HTTPException(403, "Cette adresse n'a plus accès à MAP. Contactez un administrateur.")
+    if not u["confirme"]:
+        _envoyer_confirmation(cx, u)
+        raise HTTPException(403, "Adresse pas encore confirmée : un nouvel e-mail de confirmation vient d'être envoyé.")
+    ouvrir_session(cx, request, response, u["id"])
+    return {"email": u["email"], "admin": est_admin(u)}
+
+
+@routeur.post("/api/compte/deconnexion", tags=["compte"], status_code=204, summary="Se déconnecter")
+def deconnexion(request: Request, response: Response, cx=Depends(connexion_ecriture)):
+    if request.cookies.get(COOKIE):
+        cx.execute("DELETE FROM sessions WHERE jeton_hash = ?", (_h(request.cookies[COOKIE]),))
+        cx.commit()
+    response.delete_cookie(COOKIE, path="/")
+
+
+@routeur.post("/api/compte/oubli", tags=["compte"], summary="Recevoir un lien pour changer de mot de passe")
+def oubli(saisie: Adresse, cx=Depends(connexion_ecriture)):
+    email = normaliser_email(saisie.email)
+    u = cx.execute("SELECT * FROM utilisateurs WHERE email = ?", (email,)).fetchone()
+    if u and autorisee(cx, email):
+        lien = f"{url_site()}/connexion?jeton={creer_jeton(cx, u['id'], 'reinitialisation')}"
+        courriel.envoyer([email], "MAP – Nouveau mot de passe",
+                         f"Bonjour,\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable 1 h) :\n{lien}\n\n"
+                         "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.")
+    return {"message": f"Si un compte existe pour {email}, un e-mail avec un lien vient de lui être envoyé."}
+
+
+@routeur.post("/api/compte/reinitialiser", tags=["compte"], summary="Choisir un nouveau mot de passe")
+def reinitialiser(saisie: Reinitialisation, request: Request, response: Response, cx=Depends(connexion_ecriture)):
+    valider_mdp(saisie.mot_de_passe)
+    u = utiliser_jeton(cx, saisie.jeton, "reinitialisation")
+    if not u:
+        raise HTTPException(400, "Lien expiré ou déjà utilisé : demandez-en un nouveau.")
+    # le lien reçu prouve l'adresse ; les anciennes sessions sont fermées
+    cx.execute("UPDATE utilisateurs SET mdp_hash = ?, confirme = 1 WHERE id = ?",
+               (hacher_mdp(saisie.mot_de_passe), u["id"]))
+    cx.execute("DELETE FROM sessions WHERE utilisateur_id = ?", (u["id"],))
+    ouvrir_session(cx, request, response, u["id"])
+    return {"email": u["email"], "admin": est_admin(u)}
+
+
+# ---------------------------------------------------------------------------
+# Mon compte
+# ---------------------------------------------------------------------------
+class Preferences(BaseModel):
+    recoit_synthese: bool
+
+
+@routeur.get("/api/compte", tags=["compte"], summary="Utilisateur connecté (compte aussi la visite)")
+def mon_compte(u=Depends(utilisateur), cx=Depends(connexion_ecriture)):
+    noter_visite(cx, u)
+    return {"email": u["email"], "admin": est_admin(u), "recoit_synthese": bool(u["recoit_synthese"])}
+
+
+@routeur.patch("/api/compte", tags=["compte"], summary="Recevoir ou non la synthèse par e-mail")
+def preferences(p: Preferences, u=Depends(utilisateur), cx=Depends(connexion_ecriture)):
+    cx.execute("UPDATE utilisateurs SET recoit_synthese = ? WHERE id = ?", (int(p.recoit_synthese), u["id"]))
+    cx.commit()
+    return {"email": u["email"], "admin": est_admin(u), "recoit_synthese": p.recoit_synthese}
+
+
+# ---------------------------------------------------------------------------
+# Administration des comptes et statistiques de visites
+# ---------------------------------------------------------------------------
+class Role(BaseModel):
+    admin: bool
+
+
+@routeur.get("/api/admin/utilisateurs", tags=["administration"], summary="Comptes et adresses autorisées")
+def lister(_=Depends(administrateur), cx=Depends(connexion_ecriture)):
+    depuis = _iso(-timedelta(days=30))
+    comptes = [{**dict(r), "confirme": bool(r["confirme"]), "recoit_synthese": bool(r["recoit_synthese"]),
+                "admin": est_admin(r), "defaut": r["email"] == admin_par_defaut()}
+               for r in cx.execute(
+                   """SELECT u.id, u.email, u.confirme, u.admin, u.recoit_synthese, u.cree, u.derniere_visite,
+                             (SELECT COUNT(*) FROM visites v WHERE v.utilisateur_id = u.id AND v.date >= ?) AS visites_30j
+                      FROM utilisateurs u ORDER BY u.derniere_visite IS NULL, u.derniere_visite DESC""", (depuis,))]
+    for c in comptes:
+        c.pop("mdp_hash", None)
+    return {"admin_defaut": admin_par_defaut(), "domaines": domaines(), "utilisateurs": comptes,
+            "adresses": [dict(r) for r in cx.execute("SELECT * FROM adresses_autorisees ORDER BY email")]}
+
+
+@routeur.patch("/api/admin/utilisateurs/{utilisateur_id}", tags=["administration"],
+               summary="Nommer ou retirer un administrateur")
+def changer_role(utilisateur_id: int, r: Role, _=Depends(administrateur), cx=Depends(connexion_ecriture)):
+    u = cx.execute("SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)).fetchone()
+    if not u:
+        raise HTTPException(404, "Compte introuvable.")
+    if u["email"] == admin_par_defaut():
+        raise HTTPException(422, "L'administrateur par défaut (MAP_ADMIN_EMAIL) le reste toujours.")
+    cx.execute("UPDATE utilisateurs SET admin = ? WHERE id = ?", (int(r.admin), utilisateur_id))
+    cx.commit()
+    return {"id": utilisateur_id, "admin": r.admin}
+
+
+@routeur.delete("/api/admin/utilisateurs/{utilisateur_id}", tags=["administration"], status_code=204,
+                summary="Supprimer un compte")
+def supprimer(utilisateur_id: int, moi=Depends(administrateur), cx=Depends(connexion_ecriture)):
+    u = cx.execute("SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)).fetchone()
+    if not u:
+        raise HTTPException(404, "Compte introuvable.")
+    if u["email"] == admin_par_defaut() or u["id"] == moi["id"]:
+        raise HTTPException(422, "Impossible de supprimer l'administrateur par défaut ou son propre compte.")
+    cx.execute("DELETE FROM utilisateurs WHERE id = ?", (utilisateur_id,))   # sessions et visites en cascade
+    cx.commit()
+
+
+@routeur.post("/api/admin/adresses", tags=["administration"], status_code=201,
+              summary="Autoriser une adresse hors domaine de l'École")
+def autoriser(a: Adresse, moi=Depends(administrateur), cx=Depends(connexion_ecriture)):
+    email = normaliser_email(a.email)
+    cx.execute("INSERT OR IGNORE INTO adresses_autorisees VALUES (?, ?, ?)", (email, moi["email"], _iso()))
+    cx.commit()
+    return {"email": email}
+
+
+@routeur.delete("/api/admin/adresses/{email}", tags=["administration"], status_code=204,
+                summary="Retirer une adresse autorisée (son compte perd l'accès)")
+def retirer(email: str, _=Depends(administrateur), cx=Depends(connexion_ecriture)):
+    cx.execute("DELETE FROM adresses_autorisees WHERE email = ?", (email.strip().lower(),))
+    cx.commit()
+
+
+@routeur.get("/api/admin/visites", tags=["administration"],
+             summary="Dates des visites (regroupées par heure et par jour dans le navigateur)")
+def visites(jours: int = Query(90, ge=1, le=365), _=Depends(administrateur), cx=Depends(connexion_ecriture)):
+    # les dates restent en UTC : le navigateur les convertit à l'heure locale avant de les regrouper
+    return {"jours": jours, "visites": [r[0] for r in cx.execute(
+        "SELECT date FROM visites WHERE date >= ? ORDER BY date", (_iso(-timedelta(days=jours)),))]}

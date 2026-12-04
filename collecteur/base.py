@@ -35,7 +35,8 @@ THEMES = {
     "cli": "Climat et catastrophes naturelles",
 }
 
-VERSION_SCHEMA = 5   # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses
+VERSION_SCHEMA = 6   # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
+                     # v6 : comptes utilisateurs (utilisateurs, adresses_autorisees, sessions, jetons, visites)
 
 TYPES_SOURCES = {
     "rss": "Flux RSS / Atom",
@@ -116,6 +117,38 @@ CREATE TABLE IF NOT EXISTS sources (
     ajout        TEXT NOT NULL,
     maj          TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS utilisateurs (
+    id               INTEGER PRIMARY KEY,
+    email            TEXT NOT NULL UNIQUE,          -- en minuscules
+    mdp_hash         TEXT NOT NULL,                 -- scrypt salé (serveur/comptes.py), jamais le mot de passe
+    confirme         INTEGER NOT NULL DEFAULT 0 CHECK (confirme IN (0, 1)),   -- adresse vérifiée par e-mail
+    admin            INTEGER NOT NULL DEFAULT 0 CHECK (admin IN (0, 1)),
+    recoit_synthese  INTEGER NOT NULL DEFAULT 0 CHECK (recoit_synthese IN (0, 1)),
+    cree             TEXT NOT NULL,
+    derniere_visite  TEXT
+);
+CREATE TABLE IF NOT EXISTS adresses_autorisees (     -- adresses hors domaine de l'École, ajoutées par un admin
+    email       TEXT PRIMARY KEY,
+    ajoute_par  TEXT,
+    ajout       TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+    jeton_hash      TEXT PRIMARY KEY,               -- SHA-256 du jeton du cookie
+    utilisateur_id  INTEGER NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
+    expire          TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS jetons (                  -- liens envoyés par e-mail
+    jeton_hash      TEXT PRIMARY KEY,
+    utilisateur_id  INTEGER NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
+    type            TEXT NOT NULL CHECK (type IN ('confirmation', 'reinitialisation')),
+    expire          TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS visites (                 -- statistiques de fréquentation (onglet Utilisateurs)
+    id              INTEGER PRIMARY KEY,
+    utilisateur_id  INTEGER NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
+    date            TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_visites_date ON visites(date);
 CREATE TABLE IF NOT EXISTS syntheses (
     jour         TEXT PRIMARY KEY,               -- AAAA-MM-JJ (jour UTC de la synthèse des nouveaux articles)
     texte        TEXT NOT NULL,                  -- synthèse rédigée par l'API Albert
@@ -231,6 +264,9 @@ def purger(cx, maintenant: datetime, collecte_id: int = None) -> int:
     limite = (maintenant - DUREE_FIL).isoformat()
     n = cx.execute("DELETE FROM articles WHERE date_pub < ?", (limite,)).rowcount
     cx.execute("DELETE FROM syntheses WHERE jour < ?", (limite[:10],))
+    cx.execute("DELETE FROM sessions WHERE expire < ?", (maintenant.isoformat(),))
+    cx.execute("DELETE FROM jetons WHERE expire < ?", (maintenant.isoformat(),))
+    cx.execute("DELETE FROM visites WHERE date < ?", ((maintenant - timedelta(days=365)).isoformat(),))
     if collecte_id is not None:
         cx.execute("UPDATE collectes SET nb_supprimes = ? WHERE id = ?", (n, collecte_id))
     cx.commit()
@@ -437,6 +473,20 @@ def supprimer_source(cx, source_id: int) -> bool:
     cur = cx.execute("DELETE FROM sources WHERE id = ?", (source_id,))
     cx.commit()
     return cur.rowcount == 1
+
+
+def charger_env(chemin=RACINE / ".env"):
+    """Lit le fichier .env (lignes NOM=valeur) sans écraser les variables déjà définies.
+    MAP_SANS_ENV=1 l'ignore (tests automatiques)."""
+    import os
+    chemin = Path(chemin)
+    if os.environ.get("MAP_SANS_ENV") or not chemin.exists():
+        return
+    for ligne in chemin.read_text(encoding="utf-8").splitlines():
+        ligne = ligne.strip()
+        if ligne and not ligne.startswith("#") and "=" in ligne:
+            nom, _, valeur = ligne.partition("=")
+            os.environ.setdefault(nom.strip(), valeur.strip().strip('"').strip("'"))
 
 
 def maintenant_utc() -> datetime:

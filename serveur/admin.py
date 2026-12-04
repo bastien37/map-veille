@@ -1,69 +1,37 @@
 """
 MAP – Interface d'administration (page /admin et routes /api/admin/*).
 
-Accès protégé par un mot de passe (authentification HTTP Basic, utilisateur « admin »),
-défini par la variable d'environnement MAP_ADMIN_MOT_DE_PASSE. Sans cette variable,
-l'administration est désactivée. En production, servir le site en HTTPS : en HTTP simple,
-le mot de passe circule en clair.
+Réservée aux comptes administrateurs (serveur/comptes.py) : l'adresse MAP_ADMIN_EMAIL du .env,
+et les comptes qu'un administrateur a nommés. En production, servir le site en HTTPS.
 """
-import os
-import secrets
 import subprocess
 import sys
 import threading
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import FileResponse
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel
 
 import base
+from serveur.comptes import administrateur, chemin_base, connexion_ecriture, est_admin, utilisateur_courant
 
 RACINE = Path(__file__).resolve().parent.parent
 PAGE = Path(__file__).resolve().parent / "admin.html"
-UTILISATEUR = "admin"
-
-securite = HTTPBasic(realm="Administration MAP")
 routeur = APIRouter()
-
-
-# ---------------------------------------------------------------------------
-# Authentification
-# ---------------------------------------------------------------------------
-def administrateur(identifiants: HTTPBasicCredentials = Depends(securite)) -> str:
-    attendu = os.environ.get("MAP_ADMIN_MOT_DE_PASSE", "")
-    if not attendu:
-        raise HTTPException(503, "Administration désactivée : définissez la variable "
-                                 "d'environnement MAP_ADMIN_MOT_DE_PASSE puis redémarrez le serveur.")
-    ok_nom = secrets.compare_digest(identifiants.username.encode(), UTILISATEUR.encode())
-    ok_mdp = secrets.compare_digest(identifiants.password.encode(), attendu.encode())
-    if not (ok_nom and ok_mdp):
-        raise HTTPException(401, "Identifiant ou mot de passe incorrect.",
-                            headers={"WWW-Authenticate": 'Basic realm="Administration MAP"'})
-    return identifiants.username
-
-
-def chemin_base() -> Path:
-    from serveur import app   # lu à chaque appel : les tests peuvent changer la base
-    return Path(app.BASE)
-
-
-def connexion_ecriture():
-    # multi_thread : FastAPI ouvre cette dépendance et exécute la route dans deux threads différents
-    cx = base.ouvrir(chemin_base(), multi_thread=True)   # crée ou migre la base si besoin
-    try:
-        yield cx
-    finally:
-        cx.close()
 
 
 # ---------------------------------------------------------------------------
 # Page
 # ---------------------------------------------------------------------------
 @routeur.get("/admin", include_in_schema=False)
-def page_admin(_: str = Depends(administrateur)):
+def page_admin(request: Request, cx=Depends(connexion_ecriture)):
+    u = utilisateur_courant(request, cx)
+    if not u:
+        return RedirectResponse("/connexion?suite=/admin", 303)
+    if not est_admin(u):
+        raise HTTPException(403, "Réservé aux administrateurs.")
     return FileResponse(PAGE, headers={"Cache-Control": "no-store"})
 
 
@@ -71,7 +39,7 @@ def page_admin(_: str = Depends(administrateur)):
 # Tableau de bord
 # ---------------------------------------------------------------------------
 @routeur.get("/api/admin/tableau", tags=["administration"], summary="Chiffres clés de la base")
-def tableau(_: str = Depends(administrateur), cx=Depends(connexion_ecriture)):
+def tableau(_=Depends(administrateur), cx=Depends(connexion_ecriture)):
     limite = (base.maintenant_utc() - base.DUREE_FIL).isoformat()
     un = lambda sql, *p: cx.execute(sql, p).fetchone()[0]   # noqa: E731
     croise = {z: {t: 0 for t in base.THEMES} for z in base.ZONES}
@@ -103,7 +71,7 @@ def tableau(_: str = Depends(administrateur), cx=Depends(connexion_ecriture)):
 def articles(statut: str = Query("tous", pattern="^(tous|a_trier|publies|masques|manuels)$"),
              q: Optional[str] = None, zone: Optional[str] = None, theme: Optional[str] = None,
              limite: int = Query(50, ge=1, le=200), decalage: int = Query(0, ge=0),
-             _: str = Depends(administrateur), cx=Depends(connexion_ecriture)):
+             _=Depends(administrateur), cx=Depends(connexion_ecriture)):
     clauses, params = [], []
     clauses.append({"tous": "1", "a_trier": "(zone IS NULL OR theme IS NULL) AND masque = 0",
                     "publies": "zone IS NOT NULL AND theme IS NOT NULL AND masque = 0",
@@ -138,7 +106,7 @@ class Modification(BaseModel):
 
 @routeur.patch("/api/admin/articles/{article_id}", tags=["administration"],
                summary="Classer un article à la main, le masquer ou le réafficher")
-def modifier(article_id: int, m: Modification, _: str = Depends(administrateur),
+def modifier(article_id: int, m: Modification, _=Depends(administrateur),
              cx=Depends(connexion_ecriture)):
     ligne = cx.execute("SELECT zone, theme FROM articles WHERE id = ?", (article_id,)).fetchone()
     if not ligne:
@@ -186,13 +154,13 @@ def _avec_statistiques(cx, sources: list) -> list:
 
 
 @routeur.get("/api/admin/sources", tags=["administration"], summary="Sources et leur état")
-def sources(_: str = Depends(administrateur), cx=Depends(connexion_ecriture)):
+def sources(_=Depends(administrateur), cx=Depends(connexion_ecriture)):
     return {"types": base.TYPES_SOURCES, "themes": base.THEMES, "niveaux_gdacs": base.NIVEAUX_GDACS,
             "sources": _avec_statistiques(cx, base.lister_sources(cx))}
 
 
 @routeur.post("/api/admin/sources", tags=["administration"], status_code=201, summary="Ajouter une source")
-def ajouter_source(saisie: SourceSaisie, _: str = Depends(administrateur), cx=Depends(connexion_ecriture)):
+def ajouter_source(saisie: SourceSaisie, _=Depends(administrateur), cx=Depends(connexion_ecriture)):
     try:
         s = base.ajouter_source(cx, saisie.model_dump(exclude_none=True))
     except ValueError as e:
@@ -202,7 +170,7 @@ def ajouter_source(saisie: SourceSaisie, _: str = Depends(administrateur), cx=De
 
 @routeur.patch("/api/admin/sources/{source_id}", tags=["administration"],
                summary="Modifier une source (nom, adresse, paramètres, activation)")
-def modifier_source(source_id: int, saisie: SourceSaisie, _: str = Depends(administrateur),
+def modifier_source(source_id: int, saisie: SourceSaisie, _=Depends(administrateur),
                     cx=Depends(connexion_ecriture)):
     try:
         s = base.modifier_source(cx, source_id, saisie.model_dump(exclude_none=True))
@@ -215,14 +183,14 @@ def modifier_source(source_id: int, saisie: SourceSaisie, _: str = Depends(admin
 
 @routeur.delete("/api/admin/sources/{source_id}", tags=["administration"], status_code=204,
                 summary="Supprimer une source (ses articles déjà collectés sont conservés)")
-def supprimer_source(source_id: int, _: str = Depends(administrateur), cx=Depends(connexion_ecriture)):
+def supprimer_source(source_id: int, _=Depends(administrateur), cx=Depends(connexion_ecriture)):
     if not base.supprimer_source(cx, source_id):
         raise HTTPException(404, f"Aucune source n° {source_id}.")
 
 
 @routeur.post("/api/admin/sources/tester", tags=["administration"],
               summary="Interroger une source sans rien enregistrer (aperçu et classement)")
-def tester_source(saisie: SourceSaisie, _: str = Depends(administrateur)):
+def tester_source(saisie: SourceSaisie, _=Depends(administrateur)):
     import collect
     try:
         s = base.valider_source(saisie.model_dump(exclude_none=True))
@@ -265,7 +233,7 @@ def _executer_collecte(hors_ligne: bool):
 
 @routeur.post("/api/admin/collecte", tags=["administration"], status_code=202,
               summary="Lancer une collecte maintenant (en arrière-plan)")
-def lancer_collecte(hors_ligne: bool = False, _: str = Depends(administrateur)):
+def lancer_collecte(hors_ligne: bool = False, _=Depends(administrateur)):
     if not _verrou.acquire(blocking=False):
         raise HTTPException(409, "Une collecte est déjà en cours.")
     _collecte.update(en_cours=True, debut=base.maintenant_utc().isoformat(), fin=None, code=None, sortie="")
@@ -274,12 +242,12 @@ def lancer_collecte(hors_ligne: bool = False, _: str = Depends(administrateur)):
 
 
 @routeur.get("/api/admin/collecte", tags=["administration"], summary="État de la collecte lancée")
-def etat_collecte(_: str = Depends(administrateur)):
+def etat_collecte(_=Depends(administrateur)):
     return _collecte
 
 
 @routeur.get("/api/admin/collectes", tags=["administration"], summary="Journal détaillé des collectes")
-def journal(limite: int = Query(15, ge=1, le=100), _: str = Depends(administrateur),
+def journal(limite: int = Query(15, ge=1, le=100), _=Depends(administrateur),
             cx=Depends(connexion_ecriture)):
     sortie = []
     for c in cx.execute("SELECT * FROM collectes ORDER BY id DESC LIMIT ?", (limite,)).fetchall():
