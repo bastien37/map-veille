@@ -37,6 +37,7 @@ Le front ne contient **aucune donnée**, ni actualité, ni liste de zones ou de 
 | `collectes` | Journal des passages du collecteur : date, éléments lus, nouveaux articles, doublons, articles supprimés |
 | `sources` | Les sources à interroger : nom, type (RSS, GDACS, ReliefWeb), adresse, active ou non, paramètres, notes. Remplie au départ avec les 7 sources d'origine. |
 | `collectes_sources` | Pour chaque passage, le résultat de chaque source (ok ou erreur, avec le message) |
+| `syntheses` | Une synthèse IA par jour : texte, modèle, nombre d'articles résumés, date de rédaction |
 | `fil` (vue) | Les articles publiables, c'est-à-dire avec une zone et un thème, et non masqués |
 | `a_trier` (vue) | Les articles que le tri n'a pas su classer |
 
@@ -68,6 +69,33 @@ Un article classé à la main n'est plus jamais modifié par le collecteur, et i
 3. Dans l'administration, onglet **Sources**, activer la source ReliefWeb.
 
 **GDACS** demande de citer la source sous la forme « Global Disaster Alert and Coordination System, GDACS ». C'est fait automatiquement, car c'est le nom de la source affiché sous chaque alerte.
+
+## Synthèse quotidienne par l'IA (API Albert)
+
+Après chaque collecte, si la variable `ALBERT_API_KEY` est définie, le collecteur demande à [Albert](https://albert.api.etalab.gouv.fr), l'IA de l'État (DINUM), une synthèse de l'actualité **du jour et de la veille**. Seuls les titres, sources, zones et thèmes des articles sont envoyés. La synthèse est enregistrée dans la table `syntheses` (conservée 30 jours, comme les articles) et s'affiche dans l'onglet **Synthèse du jour** du site, avec un sélecteur de jour.
+
+- L'IA n'est rappelée que si le nombre d'articles du jour a changé depuis la dernière synthèse.
+- Si Albert est en panne, la collecte se termine normalement ; l'erreur est affichée et la synthèse sera refaite à la collecte suivante.
+- Le « jour » est le jour UTC de publication (décalage d'une heure avec Paris).
+
+| Variable | Rôle |
+|---|---|
+| `ALBERT_API_KEY` | Clé de l'API, à créer sur https://albert.playground.etalab.gouv.fr/keys (accès réservé aux agents de l'État) |
+| `ALBERT_MODELE` | Facultatif : modèle à utiliser. Sinon, le premier modèle `text-generation` renvoyé par `/v1/models` |
+| `ALBERT_URL` | Facultatif : adresse de l'API (défaut `https://albert.api.etalab.gouv.fr/v1`) |
+
+```powershell
+$env:ALBERT_API_KEY = "..."
+uv run collecteur/collect.py                                  # collecte, puis synthèse
+uv run collecteur/synthese.py                                 # synthèse seule (aujourd'hui et hier)
+uv run collecteur/synthese.py --jour 2026-12-03 --forcer      # refaire un jour précis
+```
+
+Sur Alwaysdata, ajouter `ALBERT_API_KEY` dans les variables d'environnement de la tâche planifiée.
+
+## Design
+
+Le site public utilise le [Système de design de l'État](https://www.systeme-de-design.gouv.fr/) (DSFR v1.15.4), servi localement depuis `site/dsfr/` (seuls les fichiers utilisés : CSS, JS, police Marianne, icônes). Thèmes clair et sombre via « Paramètres d'affichage ». Mise en page : filtres en haut, carte à gauche, onglets « Fil d'actualité » et « Synthèse du jour » à droite ; tout s'empile sur téléphone.
 
 ## Interface d'administration
 
@@ -149,6 +177,7 @@ uv run collecteur/collect.py --hors-ligne --base test.sqlite   # essai sur les r
 | `GET /api/synthese` | `theme`, `jours` (30) | Nombre d'articles et de nouveautés par zone, date de la dernière collecte, liste des sources |
 | `GET /api/articles` | `zone`, `theme`, `jours` (30), `limite` (150), `decalage` (0) | Articles du plus récent au plus ancien, avec le total pour la pagination |
 | `GET /api/collectes` | `limite` (5) | Journal des collectes et état de chaque source |
+| `GET /api/resume` | `jour` (AAAA-MM-JJ, défaut : le plus récent) | Synthèse IA du jour et liste des jours disponibles |
 
 Un code de zone ou de thème inconnu renvoie une erreur 422. Si la base n'existe pas encore, l'API répond 503.
 

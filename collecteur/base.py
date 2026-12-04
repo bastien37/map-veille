@@ -17,7 +17,7 @@ RACINE = Path(__file__).resolve().parent.parent
 BASE = RACINE / "donnees" / "map.sqlite"
 ANCIEN_JSON = RACINE / "site" / "data.json"   # ancien format, lu une seule fois pour la migration
 DUREE_FIL = timedelta(days=30)   # D05 : durée de conservation ; au-delà, l'article est supprimé à la collecte
-DUREE_NOUVEAU = timedelta(hours=48)   # F06 : repère « Nouveau »
+DUREE_NOUVEAU = timedelta(hours=24)   # F06 : repère « Nouveau » (articles ajoutés depuis moins de 24 h)
 
 ZONES = {
     "eur": "Europe",
@@ -35,7 +35,7 @@ THEMES = {
     "cli": "Climat et catastrophes naturelles",
 }
 
-VERSION_SCHEMA = 4   # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes
+VERSION_SCHEMA = 5   # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses
 
 TYPES_SOURCES = {
     "rss": "Flux RSS / Atom",
@@ -115,6 +115,13 @@ CREATE TABLE IF NOT EXISTS sources (
     notes        TEXT,                           -- conditions d'utilisation, validation LT3…
     ajout        TEXT NOT NULL,
     maj          TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS syntheses (
+    jour         TEXT PRIMARY KEY,               -- AAAA-MM-JJ (jour UTC de publication des articles)
+    texte        TEXT NOT NULL,                  -- synthèse rédigée par l'API Albert
+    modele       TEXT NOT NULL,
+    nb_articles  INTEGER NOT NULL,               -- articles du fil ce jour-là au moment de la synthèse
+    cree         TEXT NOT NULL
 );
 """
 
@@ -223,6 +230,7 @@ def purger(cx, maintenant: datetime, collecte_id: int = None) -> int:
     (y compris ceux classés à la main ou masqués). Renvoie le nombre d'articles supprimés."""
     limite = (maintenant - DUREE_FIL).isoformat()
     n = cx.execute("DELETE FROM articles WHERE date_pub < ?", (limite,)).rowcount
+    cx.execute("DELETE FROM syntheses WHERE jour < ?", (limite[:10],))
     if collecte_id is not None:
         cx.execute("UPDATE collectes SET nb_supprimes = ? WHERE id = ?", (n, collecte_id))
     cx.commit()

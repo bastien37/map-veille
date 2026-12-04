@@ -135,6 +135,21 @@ def articles(zone: Optional[str] = None, theme: Optional[str] = None,
             "articles": [dict(r, nouveau=bool(r["nouveau"])) for r in lignes]}
 
 
+@app.get("/api/resume", summary="Synthèse IA de l'actualité d'un jour (rédigée par l'API Albert)")
+def resume(jour: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
+           cx: sqlite3.Connection = Depends(connexion)):
+    try:
+        jours = [r[0] for r in cx.execute("SELECT jour FROM syntheses ORDER BY jour DESC")]
+    except sqlite3.OperationalError:   # base pas encore migrée en v5 (aucune collecte depuis la mise à jour)
+        jours = []
+    if jour and jour not in jours:
+        raise HTTPException(404, f"Pas de synthèse pour le {jour}.")
+    if not jours:
+        return {"jours": [], "synthese": None}
+    ligne = cx.execute("SELECT * FROM syntheses WHERE jour = ?", (jour or jours[0],)).fetchone()
+    return {"jours": jours, "synthese": dict(ligne)}
+
+
 @app.get("/api/collectes", summary="Journal des dernières collectes et état des sources")
 def collectes(limite: int = Query(5, ge=1, le=50), cx: sqlite3.Connection = Depends(connexion)):
     sortie = []

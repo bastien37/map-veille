@@ -1,132 +1,299 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-fr-scheme="system">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MAP – Carte de veille</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<meta name="format-detection" content="telephone=no">
+<title>MAP – Monitoring de l'Actualité Planétaire</title>
+<!-- Système de design de l'État (DSFR v1.15.4), servi localement depuis site/dsfr/ -->
+<link rel="stylesheet" href="dsfr/dsfr.min.css">
+<link rel="apple-touch-icon" href="dsfr/favicon/apple-touch-icon.png">
+<link rel="icon" href="dsfr/favicon/favicon.svg" type="image/svg+xml">
+<link rel="shortcut icon" href="dsfr/favicon/favicon.ico" type="image/x-icon">
+<link rel="manifest" href="dsfr/favicon/manifest.webmanifest" crossorigin="use-credentials">
 <style>
-/* Layout : tableau de situation — carte des 6 zones à gauche, fil filtré à droite ; empilé sur téléphone */
+/* Icônes DSFR utilisées (évite de charger toute la feuille utilitaire de 15 Mo) */
+.fr-icon-theme-fill::before,.fr-icon-theme-fill::after{-webkit-mask-image:url(dsfr/icons/system/fr--theme-fill.svg);mask-image:url(dsfr/icons/system/fr--theme-fill.svg)}
+.fr-icon-sparkling-2-line::before,.fr-icon-sparkling-2-line::after{-webkit-mask-image:url(dsfr/icons/weather/sparkling-2-line.svg);mask-image:url(dsfr/icons/weather/sparkling-2-line.svg)}
+.fr-icon-refresh-line::before,.fr-icon-refresh-line::after{-webkit-mask-image:url(dsfr/icons/system/refresh-line.svg);mask-image:url(dsfr/icons/system/refresh-line.svg)}
+
+/* Carte : palette bleu France du DSFR (ces variables s'adaptent seules au thème sombre) */
 :root{
-  --bg:#eef1f4; --panel:#ffffff; --ink:#14213a; --muted:#5b6679; --line:#d5dbe3;
-  --land:#dfe4ea; --heat1:#c9d6ea; --heat2:#8fa9d3; --heat3:#4f73b3; --heat4:#1f4690;
-  --accent:#1f4690; --new:#c2410c; --newbg:#fff1e8; --sea:#f7f9fb;
-  --display:"Saira Condensed","Arial Narrow",sans-serif;
-  --body:"IBM Plex Sans",system-ui,sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,monospace;
+  --land:var(--background-contrast-grey);
+  --heat1:var(--blue-france-925-125); --heat2:var(--blue-france-850-200);
+  --heat3:var(--blue-france-main-525); --heat4:var(--blue-france-sun-113-625);
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0f1522; --panel:#161e2e; --ink:#e6ebf3; --muted:#9aa6ba; --line:#2a3447;
-  --land:#232d40; --heat1:#253c63; --heat2:#2f5594; --heat3:#4b78c4; --heat4:#86a8e6;
-  --accent:#86a8e6; --new:#fb9a5b; --newbg:#3a2316; --sea:#121a28; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0f1522; --panel:#161e2e; --ink:#e6ebf3; --muted:#9aa6ba; --line:#2a3447;
-  --land:#232d40; --heat1:#253c63; --heat2:#2f5594; --heat3:#4b78c4; --heat4:#86a8e6;
-  --accent:#86a8e6; --new:#fb9a5b; --newbg:#3a2316; --sea:#121a28; color-scheme:dark}
-*{box-sizing:border-box}
-html,body{margin:0}
 [hidden]{display:none!important}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
-.wrap{max-width:1280px;margin:0 auto;padding-block:20px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
-header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px}
-h1{font-family:var(--display);font-weight:700;font-size:2.4rem;line-height:1;margin:0;letter-spacing:.02em;text-wrap:balance}
-h1 span{font-weight:500;color:var(--muted);font-size:1.15rem;letter-spacing:.04em;display:block;margin-top:4px;text-transform:uppercase}
-.status{font-family:var(--mono);font-size:.78rem;color:var(--muted);display:flex;flex-direction:column;align-items:flex-end;gap:2px}
-.status b{color:var(--ink);font-weight:500}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.bar .lbl{font-family:var(--display);font-weight:600;text-transform:uppercase;letter-spacing:.08em;font-size:.85rem;color:var(--muted);margin-right:4px}
-.chip{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:5px 11px;border-radius:999px;cursor:pointer}
-.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
-.chip:focus-visible,.zone:focus-visible,.reset:focus-visible{outline:2px solid var(--new);outline-offset:2px}
-.reset{font:inherit;font-size:.85rem;font-weight:600;background:none;border:none;color:var(--accent);cursor:pointer;padding:5px 4px;margin-left:auto;text-decoration:underline;text-underline-offset:3px}
-.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px;align-items:start}
-.mapbox{background:var(--sea);border:1px solid var(--line);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}
-svg{display:block;width:100%;height:auto}
-.zone path.z{fill:var(--land);stroke:var(--bg);stroke-width:.8;transition:fill .2s}
-.zone path.m{fill:none;stroke:var(--bg);stroke-width:.4;opacity:.7;pointer-events:none}
+.logo-eae{display:block;width:auto;max-width:9rem;max-height:5rem}   /* logo fourni dans site/logo-eae.png */
+.encart{background:var(--background-alt-grey);padding:1rem;border-radius:.25rem}
+.carte{position:sticky;top:1rem}
+.fr-tabs__panel{padding-top:1.5rem}
+.carte svg{display:block;width:100%;height:auto;background:var(--background-default-grey);border-radius:.25rem}
 .zone{cursor:pointer;outline:none}
-.zone[data-h="1"] path.z{fill:var(--heat1)}.zone[data-h="2"] path.z{fill:var(--heat2)}.zone[data-h="3"] path.z{fill:var(--heat3)}.zone[data-h="4"] path.z{fill:var(--heat4)}
+.zone path.z{fill:var(--land);stroke:var(--background-default-grey);stroke-width:.8;transition:fill .2s}
+.zone path.m{fill:none;stroke:var(--background-default-grey);stroke-width:.4;opacity:.7;pointer-events:none}
+.zone[data-h="1"] path.z{fill:var(--heat1)}.zone[data-h="2"] path.z{fill:var(--heat2)}
+.zone[data-h="3"] path.z{fill:var(--heat3)}.zone[data-h="4"] path.z{fill:var(--heat4)}
 .zone:hover path.z{filter:brightness(1.08)}
-.zone.sel path.z{stroke:var(--ink);stroke-width:1.6}
-.map.hasSel .zone:not(.sel){opacity:.45}
-.tag rect{fill:var(--panel);stroke:var(--line)}
-.tag text{font-family:var(--display);fill:var(--ink)}
-.tag .n{font-weight:700;font-size:17px}.tag .t{font-weight:600;font-size:11px;letter-spacing:.06em;text-transform:uppercase;fill:var(--muted)}
-.tag .nw{fill:var(--new);font-weight:700;font-size:11px}
+.zone.sel path.z,.zone:focus-visible path.z{stroke:var(--border-action-high-blue-france);stroke-width:2}
+.zone:focus-visible path.z{stroke:#0a76f6;stroke-width:3}
+svg.choix .zone:not(.sel){opacity:.45}
 .tag{pointer-events:none}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:.78rem;color:var(--muted);font-family:var(--mono)}
-.scale{display:flex;gap:2px}.scale i{width:22px;height:10px;display:block}
-.zonelist{display:none;flex-wrap:wrap;gap:6px}
-.feed{background:var(--panel);border:1px solid var(--line);border-radius:6px;display:flex;flex-direction:column;min-width:0;max-height:720px}
-.feedhead{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
-.feedhead h2{font-family:var(--display);font-weight:700;font-size:1.3rem;margin:0;letter-spacing:.02em}
-.feedhead p{margin:0;font-size:.82rem;color:var(--muted)}
-ol{list-style:none;margin:0;padding:0;overflow-y:auto}
-li{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
-li:last-child{border-bottom:none}
-.badge{align-self:flex-start;font-family:var(--mono);font-size:.68rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--new);background:var(--newbg);padding:1px 6px;border-radius:3px}
-li h3{font-size:.98rem;font-weight:600;margin:0;line-height:1.35}
-.meta{font-family:var(--mono);font-size:.72rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 10px;font-variant-numeric:tabular-nums}
-.meta a{color:var(--accent)}
-.more{align-items:center}
-.empty code{font-family:var(--mono);font-size:.85em}
-.empty{padding:28px 16px;color:var(--muted);text-align:center}
-footer{font-size:.78rem;color:var(--muted);max-width:75ch}
-@media (max-width:820px){
-  .grid{grid-template-columns:1fr}
-  .zonelist{display:flex}
-  .tag .t{display:none}
-  .feed{max-height:none}
-  h1{font-size:2rem}
-  .status{align-items:flex-start}
-}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.tag rect{fill:var(--background-default-grey);stroke:var(--border-default-grey)}
+.tag text{font-family:Marianne,arial,sans-serif;fill:var(--text-title-grey)}
+.tag .n{font-weight:700;font-size:16px}
+.tag .t{font-size:11px;fill:var(--text-mention-grey)}
+.tag .nw{font-weight:700;font-size:11px;fill:var(--text-default-warning)}
+.legende{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem}
+.echelle{display:inline-flex;gap:2px;vertical-align:middle}
+.echelle i{width:1.25rem;height:.625rem;display:block}
+.fil{list-style:none;margin:0;padding:0}
+.fil>li{padding:1rem 0;border-bottom:1px solid var(--border-default-grey)}
+.fil>li:first-child{padding-top:0}
+.fil h3{margin:.25rem 0}
+.fil h3 a{background-image:none}
+.fil h3 a:hover{text-decoration:underline}
+.meta{display:flex;flex-wrap:wrap;gap:.25rem 1rem;color:var(--text-mention-grey);margin:0}
+.resume h3{margin:1rem 0 .25rem}
+.resume ul{margin:0}
+.resume p{margin-bottom:.5rem}
+/* Sur petit écran, les étiquettes de la carte seraient illisibles : une liste de zones les remplace */
+#zonelist{display:none}
+@media (max-width:767.98px){svg .tag{display:none}#zonelist{display:flex}}
+#zonelist .fr-tag{gap:.5rem}
+#zonelist .nw{color:var(--text-default-warning);font-weight:700}
+#zonelist .fr-tag[aria-pressed="true"] .nw{color:inherit}
+@media (max-width:991.98px){.carte{position:static}}
+@media (prefers-reduced-motion:reduce){.zone path.z{transition:none}}
 </style>
 </head>
 <body>
-
-<div class="wrap">
-  <header>
-    <h1>MAP<span>Monitoring de l'Actualité Planétaire</span></h1>
-    <div class="status">
-      <span>Dernière mise à jour : <b id="maj"></b></span>
-    </div>
-  </header>
-
-  <div class="bar" id="themes"><span class="lbl">Thème</span></div>
-
-  <div class="grid">
-    <section class="mapbox" aria-label="Carte des zones">
-      <svg class="map" id="map" viewBox="0 0 960 480" role="group" aria-label="Carte du monde par zones, cliquez une zone pour filtrer"></svg>
-      <div class="zonelist" id="zonelist"></div>
-      <div class="legend">
-        <span>Nombre d'informations :</span>
-        <span class="scale"><i style="background:var(--land)"></i><i style="background:var(--heat1)"></i><i style="background:var(--heat2)"></i><i style="background:var(--heat3)"></i><i style="background:var(--heat4)"></i></span>
-        <span>peu → beaucoup</span>
-        <span style="color:var(--new)" id="legende-nouveau"></span>
-      </div>
-    </section>
-
-    <section class="feed" aria-live="polite">
-      <div class="feedhead">
-        <h2 id="ftitle">Toutes les zones</h2>
-        <p id="fcount"></p>
-      </div>
-      <ol id="list"></ol>
-    </section>
-  </div>
-
-  <footer id="foot">Sources : <span id="srcs"></span>. Seuls le titre, la source, la date et le lien de chaque article sont repris ; l'article complet s'ouvre sur le site du média.</footer>
+<div class="fr-skiplinks">
+  <nav class="fr-container" role="navigation" aria-label="Accès rapide">
+    <ul class="fr-skiplinks__list">
+      <li><a class="fr-link" href="#contenu">Contenu</a></li>
+      <li><a class="fr-link" href="#tab-fil">Fil d'actualité</a></li>
+      <li><a class="fr-link" href="#pied">Pied de page</a></li>
+    </ul>
+  </nav>
 </div>
 
+<header role="banner" class="fr-header">
+  <div class="fr-header__body">
+    <div class="fr-container">
+      <div class="fr-header__body-row">
+        <div class="fr-header__brand fr-enlarge-link">
+          <div class="fr-header__brand-top">
+            <div class="fr-header__operator">
+              <img class="logo-eae" src="logo-eae.png" alt="École de l'air et de l'espace">
+            </div>
+            <div class="fr-header__navbar">
+              <button class="fr-btn--menu fr-btn" data-fr-opened="false" aria-controls="menu-modal" aria-haspopup="menu" id="btn-menu" title="Menu">Menu</button>
+            </div>
+          </div>
+          <div class="fr-header__service">
+            <a href="./" title="Accueil – MAP"><p class="fr-header__service-title">MAP</p></a>
+            <p class="fr-header__service-tagline">Monitoring de l'Actualité Planétaire</p>
+          </div>
+        </div>
+        <div class="fr-header__tools">
+          <div class="fr-header__tools-links">
+            <ul class="fr-btns-group">
+              <li><button class="fr-btn fr-btn--display" aria-controls="fr-theme-modal" data-fr-opened="false">Paramètres d'affichage</button></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="fr-header__menu fr-modal" id="menu-modal" aria-labelledby="btn-menu">
+    <div class="fr-container">
+      <button class="fr-btn--close fr-btn" aria-controls="menu-modal" title="Fermer">Fermer</button>
+      <div class="fr-header__menu-links"></div>
+    </div>
+  </div>
+</header>
+
+<main id="contenu" role="main" class="fr-container fr-pt-4w fr-pb-6w">
+  <div class="fr-grid-row fr-grid-row--middle fr-mb-3w">
+    <div class="fr-col">
+      <h1 class="fr-h2 fr-mb-1v">Veille de l'actualité internationale</h1>
+      <p class="fr-text--sm fr-mb-0 fr-text-mention--grey">Dernière collecte : <strong id="maj">…</strong></p>
+    </div>
+  </div>
+
+  <!-- Filtres -->
+  <section class="encart fr-mb-3w" aria-labelledby="titre-filtres">
+    <h2 class="fr-sr-only" id="titre-filtres">Filtrer les informations</h2>
+    <div class="fr-grid-row fr-grid-row--gutters fr-grid-row--bottom">
+      <div class="fr-col-12 fr-col-md-4 fr-col-lg-3">
+        <div class="fr-select-group fr-mb-0">
+          <label class="fr-label" for="zone">Zone géographique
+            <span class="fr-hint-text">Ou cliquez une zone sur la carte</span></label>
+          <select class="fr-select" id="zone"><option value="">Toutes les zones</option></select>
+        </div>
+      </div>
+      <div class="fr-col-12 fr-col-md-8 fr-col-lg-9">
+        <fieldset class="fr-fieldset fr-mb-0" aria-labelledby="legende-themes">
+          <legend class="fr-fieldset__legend fr-fieldset__legend--regular fr-pb-1w" id="legende-themes">Thème</legend>
+          <ul class="fr-tags-group fr-mb-n1w" id="themes"></ul>
+        </fieldset>
+      </div>
+    </div>
+    <button class="fr-btn fr-btn--tertiary-no-outline fr-btn--sm fr-btn--icon-left fr-icon-refresh-line fr-mt-1w" id="reset" type="button">Réinitialiser les filtres</button>
+  </section>
+
+  <div class="fr-grid-row fr-grid-row--gutters">
+    <section class="fr-col-12 fr-col-lg-7" aria-labelledby="titre-carte">
+      <div class="carte">
+        <h2 class="fr-sr-only" id="titre-carte">Carte des zones</h2>
+        <svg id="map" viewBox="0 0 960 480" role="group" aria-label="Carte du monde par zones : activez une zone pour filtrer le fil"></svg>
+        <ul class="fr-tags-group fr-mt-2w" id="zonelist" aria-label="Zones"></ul>
+        <div class="legende fr-text--xs fr-mt-1w fr-mb-0">
+          <span>Nombre d'informations :</span>
+          <span class="echelle" aria-hidden="true"><i style="background:var(--land)"></i><i style="background:var(--heat1)"></i><i style="background:var(--heat2)"></i><i style="background:var(--heat3)"></i><i style="background:var(--heat4)"></i></span>
+          <span>peu → beaucoup</span>
+          <span id="legende-nouveau" style="color:var(--text-default-warning)"></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="fr-col-12 fr-col-lg-5">
+      <div class="fr-tabs">
+        <ul class="fr-tabs__list" role="tablist" aria-label="Actualité">
+          <li role="presentation"><button id="tab-fil" class="fr-tabs__tab" tabindex="0" role="tab" aria-selected="true" aria-controls="fil">Fil d'actualité</button></li>
+          <li role="presentation"><button id="tab-resume" class="fr-tabs__tab fr-icon-sparkling-2-line fr-tabs__tab--icon-left" tabindex="-1" role="tab" aria-selected="false" aria-controls="panneau-resume">Synthèse du jour</button></li>
+        </ul>
+
+        <div id="fil" class="fr-tabs__panel fr-tabs__panel--selected" role="tabpanel" aria-labelledby="tab-fil" tabindex="0">
+          <h2 class="fr-h5 fr-mb-1v" id="ftitle">Toutes les zones</h2>
+          <p class="fr-text--sm fr-text-mention--grey fr-mb-2w" id="fcount" aria-live="polite"></p>
+          <ol class="fil fr-raw-list" id="list"></ol>
+          <div class="fr-mt-3w" id="zone-plus"></div>
+        </div>
+
+        <div id="panneau-resume" class="fr-tabs__panel" role="tabpanel" aria-labelledby="tab-resume" tabindex="0">
+          <div id="sans-resume"><p class="fr-mb-0">Pas encore de synthèse : elle est rédigée par Albert après chaque collecte, si la clé <code>ALBERT_API_KEY</code> est configurée sur le serveur.</p></div>
+          <div id="bloc-resume" hidden>
+            <div class="fr-select-group">
+              <label class="fr-label" for="jour">Jour</label>
+              <select class="fr-select" id="jour"></select>
+            </div>
+            <div class="resume" id="resume" aria-live="polite"></div>
+            <p class="fr-text--xs fr-mt-2w fr-mb-0">
+              <span class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon">IA</span>
+              <span id="resume-info"></span> Texte rédigé automatiquement à partir des seuls titres : il peut contenir des erreurs, vérifiez dans les articles.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="fr-footer" role="contentinfo" id="pied">
+  <div class="fr-container">
+    <div class="fr-footer__body">
+      <div class="fr-footer__brand fr-enlarge-link">
+        <a class="fr-footer__brand-link" href="./" title="Retour à l'accueil – MAP">
+          <img class="fr-footer__logo logo-eae" src="logo-eae.png" alt="École de l'air et de l'espace">
+        </a>
+      </div>
+      <div class="fr-footer__content">
+        <p class="fr-footer__content-desc">Sources : <span id="srcs">…</span>. Seuls le titre, la source, la date et le lien de chaque article sont repris ; l'article complet s'ouvre sur le site du média.</p>
+        <ul class="fr-footer__content-list">
+          <li class="fr-footer__content-item"><a class="fr-footer__content-link" href="docs">Documentation de l'API</a></li>
+          <li class="fr-footer__content-item"><a class="fr-footer__content-link" href="admin">Administration</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="fr-footer__bottom">
+      <ul class="fr-footer__bottom-list">
+        <li class="fr-footer__bottom-item">
+          <button class="fr-footer__bottom-link fr-icon-theme-fill fr-btn--icon-left" aria-controls="fr-theme-modal" data-fr-opened="false">Paramètres d'affichage</button>
+        </li>
+      </ul>
+      <div class="fr-footer__bottom-copy">
+        <p>Projet pluridisciplinaire – École de l'air et de l'espace. Synthèses rédigées avec Albert, l'IA de l'État.</p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- Paramètres d'affichage (thème clair, sombre ou système), composant officiel du DSFR -->
+<dialog id="fr-theme-modal" class="fr-modal" aria-labelledby="fr-theme-modal-title">
+  <div class="fr-container fr-container--fluid fr-container-md">
+    <div class="fr-grid-row fr-grid-row--center">
+      <div class="fr-col-12 fr-col-md-6 fr-col-lg-4">
+        <div class="fr-modal__body">
+          <div class="fr-modal__header">
+            <button aria-controls="fr-theme-modal" title="Fermer" type="button" class="fr-btn--close fr-btn">Fermer</button>
+          </div>
+          <div class="fr-modal__content">
+            <h2 id="fr-theme-modal-title" class="fr-modal__title">Paramètres d'affichage</h2>
+            <div id="fr-display" class="fr-display">
+              <fieldset class="fr-fieldset" id="display-fieldset">
+                <legend class="fr-fieldset__legend--regular fr-fieldset__legend">Choisissez un thème pour personnaliser l'apparence du site.</legend>
+                <div class="fr-fieldset__element">
+                  <div class="fr-radio-group fr-radio-rich">
+                    <input value="light" type="radio" id="fr-radios-theme-light" name="fr-radios-theme">
+                    <label class="fr-label" for="fr-radios-theme-light">Thème clair</label>
+                    <div class="fr-radio-rich__pictogram">
+                      <svg aria-hidden="true" class="fr-artwork" viewBox="0 0 80 80" width="80px" height="80px">
+                        <use class="fr-artwork-decorative" href="dsfr/artwork/pictograms/environment/sun.svg#artwork-decorative"></use>
+                        <use class="fr-artwork-minor" href="dsfr/artwork/pictograms/environment/sun.svg#artwork-minor"></use>
+                        <use class="fr-artwork-major" href="dsfr/artwork/pictograms/environment/sun.svg#artwork-major"></use>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <div class="fr-fieldset__element">
+                  <div class="fr-radio-group fr-radio-rich">
+                    <input value="dark" type="radio" id="fr-radios-theme-dark" name="fr-radios-theme">
+                    <label class="fr-label" for="fr-radios-theme-dark">Thème sombre</label>
+                    <div class="fr-radio-rich__pictogram">
+                      <svg aria-hidden="true" class="fr-artwork" viewBox="0 0 80 80" width="80px" height="80px">
+                        <use class="fr-artwork-decorative" href="dsfr/artwork/pictograms/environment/moon.svg#artwork-decorative"></use>
+                        <use class="fr-artwork-minor" href="dsfr/artwork/pictograms/environment/moon.svg#artwork-minor"></use>
+                        <use class="fr-artwork-major" href="dsfr/artwork/pictograms/environment/moon.svg#artwork-major"></use>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <div class="fr-fieldset__element">
+                  <div class="fr-radio-group fr-radio-rich">
+                    <input value="system" type="radio" id="fr-radios-theme-system" name="fr-radios-theme">
+                    <label class="fr-label" for="fr-radios-theme-system">Système
+                      <span class="fr-hint-text">Utilise les paramètres système</span></label>
+                    <div class="fr-radio-rich__pictogram">
+                      <svg aria-hidden="true" class="fr-artwork" viewBox="0 0 80 80" width="80px" height="80px">
+                        <use class="fr-artwork-decorative" href="dsfr/artwork/pictograms/system/system.svg#artwork-decorative"></use>
+                        <use class="fr-artwork-minor" href="dsfr/artwork/pictograms/system/system.svg#artwork-minor"></use>
+                        <use class="fr-artwork-major" href="dsfr/artwork/pictograms/system/system.svg#artwork-major"></use>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              </fieldset>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script type="module" src="dsfr/dsfr.module.min.js"></script>
+<script nomodule src="dsfr/dsfr.nomodule.min.js"></script>
 <script>
-// Aucune donnée dans ce fichier : zones, thèmes, tracé de la carte et actualités viennent de l'API.
+// Aucune donnée dans ce fichier : zones, thèmes, tracé de la carte, actualités et synthèses viennent de l'API.
 const API="api";   // même serveur que la page (voir serveur/app.py)
-const PAS=150;
-let ZONES=[], THEMES=[], fZone=null, fTheme=null, limite=PAS, requete=0;
+const PAS=30;
+let ZONES=[], THEMES=[], fZone=null, fTheme=null, requete=0, affiches=0, totalFil=0;
 const $=s=>document.querySelector(s);
 const fmtH=d=>new Date(d).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtJ=j=>new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const zNom=c=>(ZONES.find(z=>z.code===c)||{nom:c}).nom, tNom=c=>(THEMES.find(t=>t.code===c)||{nom:c}).nom;
 
 async function api(chemin, params={}){
@@ -136,34 +303,41 @@ async function api(chemin, params={}){
   return r.json();
 }
 
-// ---------- construction de la carte à partir du référentiel ----------
+// ---------- carte et filtres, construits à partir du référentiel ----------
 const NS="http://www.w3.org/2000/svg", svg=$("#map");
 const el=(n,a={},p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
 
 function construire(ref){
   ZONES=ref.zones; THEMES=ref.themes;
-  $("#legende-nouveau").textContent=`● Nouveau = ajouté depuis moins de ${ref.duree_nouveau_heures} h`;
+  $("#legende-nouveau").textContent=`● nouvelles (moins de ${ref.duree_nouveau_heures} h)`;
   const tags=el("g");
   ZONES.forEach(z=>{
     const g=el("g",{class:"zone",tabindex:"0",role:"button","data-z":z.code},svg);
     el("title",{},g).textContent=z.nom;
     el("path",{class:"z",d:z.d},g);
     if(z.m)el("path",{class:"m",d:z.m},g);
-    g.addEventListener("click",()=>setZone(z.code));
-    g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setZone(z.code)}});
-    const t=el("g",{class:"tag"},tags);
+    g.addEventListener("click",()=>choisirZone(z.code));
+    g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choisirZone(z.code)}});
+    const t=el("g",{class:"tag","aria-hidden":"true"},tags);
     z.tag={g:t,rect:el("rect",{rx:4,y:-15,height:22},t),n:el("text",{class:"n",y:2},t),t:el("text",{class:"t",y:1},t),nw:el("text",{class:"nw",y:1},t)};
-    const b=document.createElement("button");b.className="chip";b.textContent=z.nom;b.dataset.z=z.code;b.onclick=()=>setZone(z.code);$("#zonelist").appendChild(b);
+    $("#zone").add(new Option(z.nom,z.code));
+    const li=document.createElement("li"), b=document.createElement("button");
+    b.type="button"; b.className="fr-tag"; b.dataset.z=z.code; b.setAttribute("aria-pressed","false");
+    b.addEventListener("click",()=>choisirZone(z.code));
+    li.appendChild(b); $("#zonelist").appendChild(li);
   });
   svg.appendChild(tags);
-  THEMES.forEach(t=>{const b=document.createElement("button");b.className="chip";b.textContent=t.nom;b.dataset.t=t.code;b.setAttribute("aria-pressed","false");b.onclick=()=>{fTheme=fTheme===t.code?null:t.code;actualiser()};$("#themes").appendChild(b)});
-  const reset=document.createElement("button");reset.className="reset";reset.textContent="Tout afficher";reset.onclick=()=>{fZone=null;fTheme=null;actualiser()};$("#themes").appendChild(reset);
+  THEMES.forEach(t=>{
+    const li=document.createElement("li"), b=document.createElement("button");
+    b.type="button"; b.className="fr-tag"; b.textContent=t.nom; b.dataset.t=t.code; b.setAttribute("aria-pressed","false");
+    b.addEventListener("click",()=>{fTheme=fTheme===t.code?null:t.code;actualiser()});
+    li.appendChild(b); $("#themes").appendChild(li);
+  });
+  $("#zone").addEventListener("change",e=>{fZone=e.target.value||null;actualiser()});
+  $("#reset").addEventListener("click",()=>{fZone=null;fTheme=null;actualiser()});
 }
+function choisirZone(c){fZone=fZone===c?null:c;actualiser()}
 
-function setZone(c){fZone=fZone===c?null:c;actualiser()}
-document.addEventListener("click",e=>{if(e.target.id==="plus")afficherPlus()});
-
-// ---------- affichage ----------
 function dessinerCarte(syn){
   const maxN=Math.max(1,...Object.values(syn.zones).map(z=>z.total));
   ZONES.forEach(z=>{
@@ -180,43 +354,56 @@ function dessinerCarte(syn){
     T.rect.setAttribute("width",x+2);
     const [ex,ey]=z.etiquette||[0,0];
     T.g.setAttribute("transform",`translate(${ex-(x+2)/2},${ey})`);
+    const b=$(`#zonelist [data-z="${z.code}"]`);
+    b.innerHTML=`<span>${esc(z.nom)}</span><strong>${n}</strong>${nw?`<span class="nw">● ${nw}</span>`:""}`;
+    b.setAttribute("aria-pressed",fZone===z.code);
+    b.setAttribute("aria-label",g.getAttribute("aria-label"));
   });
-  svg.classList.toggle("hasSel",!!fZone);
-  document.querySelectorAll("#themes .chip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===fTheme));
-  document.querySelectorAll("#zonelist .chip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.z===fZone));
+  svg.classList.toggle("choix",!!fZone);
+  document.querySelectorAll("#themes .fr-tag").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===fTheme));
+  $("#zone").value=fZone||"";
+  $("#reset").hidden=!fZone&&!fTheme;
   $("#maj").textContent=syn.mise_a_jour?fmtH(syn.mise_a_jour):"aucune collecte";
   $("#srcs").textContent=syn.sources.join(", ")||"aucune";
 }
 
+// ---------- fil d'actualité ----------
 const ligne=i=>`<li>
-    ${i.nouveau?'<span class="badge">Nouveau</span>':""}
-    <h3>${esc(i.titre)}</h3>
-    <div class="meta"><span>${esc(i.source)}</span><span>${fmtH(i.date)}</span><span>${esc(zNom(i.zone))}</span><span>${esc(tNom(i.theme))}</span><a href="${esc(i.lien)}" target="_blank" rel="noopener">Lire l'article ↗</a></div>
+    ${i.nouveau?'<p class="fr-badge fr-badge--new fr-badge--sm fr-mb-1v">Nouveau</p>':""}
+    <h3 class="fr-text--md fr-text--bold"><a href="${esc(i.lien)}" target="_blank" rel="noopener" title="${esc(i.titre)} – nouvelle fenêtre">${esc(i.titre)}</a></h3>
+    <p class="meta fr-text--xs"><span>${esc(i.source)}</span><span>${fmtH(i.date)}</span><span>${esc(zNom(i.zone))}</span><span>${esc(tNom(i.theme))}</span></p>
   </li>`;
-let affiches=0, totalFil=0;
-function bouton(){const reste=totalFil-affiches;return reste>0?`<li class="more"><button class="chip" id="plus">Afficher ${Math.min(PAS,reste)} de plus (${reste} restantes)</button></li>`:""}
+
+function boutonPlus(){
+  const reste=totalFil-affiches;
+  $("#zone-plus").innerHTML=reste>0?`<button class="fr-btn fr-btn--secondary" id="plus" type="button">Afficher ${Math.min(PAS,reste)} de plus (${reste} restantes)</button>`:"";
+  $("#plus")?.addEventListener("click",afficherPlus);
+}
 
 function dessinerFil(res){
   totalFil=res.total; affiches=res.articles.length;
   $("#ftitle").textContent=(fZone?zNom(fZone):"Toutes les zones")+(fTheme?" · "+tNom(fTheme):"");
   $("#fcount").textContent=`${res.total} information${res.total>1?"s":""} · ${res.nouveaux} nouvelle${res.nouveaux>1?"s":""}`;
-  $("#list").innerHTML=res.articles.length?res.articles.map(ligne).join("")+bouton()
-    :`<li class="empty">Aucune information pour ce filtre. Utilisez « Tout afficher » pour revenir à la vue générale.</li>`;
+  $("#list").innerHTML=res.articles.length?res.articles.map(ligne).join("")
+    :`<li><p class="fr-mb-0">Aucune information pour ce filtre.</p></li>`;
+  boutonPlus();
 }
 
 async function afficherPlus(){
-  const b=$("#plus"); if(b){b.disabled=true;b.textContent="Chargement…"}
+  const b=$("#plus"); b.disabled=true; b.textContent="Chargement…";
   try{
     const res=await api("articles",{zone:fZone,theme:fTheme,limite:PAS,decalage:affiches});
+    const premier=affiches;
     affiches+=res.articles.length;
-    $(".more")?.remove();
-    $("#list").insertAdjacentHTML("beforeend",res.articles.map(ligne).join("")+bouton());
+    $("#list").insertAdjacentHTML("beforeend",res.articles.map(ligne).join(""));
+    $("#list").children[premier]?.querySelector("a")?.focus();   // le clavier reprend au premier nouvel article
+    boutonPlus();
   }catch(e){erreur(e)}
 }
 
 function erreur(e){
-  $("#list").innerHTML=`<li class="empty">Le serveur MAP ne répond pas (${esc(e.message)}).<br>Lancez-le avec <code>uv run uvicorn serveur.app:app</code> puis ouvrez http://localhost:8000.</li>`;
-  $("#maj").textContent="—";
+  $("#list").innerHTML=`<li><div class="fr-alert fr-alert--error fr-alert--sm"><p>Le serveur MAP ne répond pas (${esc(e.message)}). Lancez-le avec <code>uv run uvicorn serveur.app:app</code> puis ouvrez http://localhost:8000.</p></div></li>`;
+  $("#maj").textContent="—"; $("#zone-plus").innerHTML="";
 }
 
 async function actualiser(){
@@ -230,11 +417,42 @@ async function actualiser(){
   finally{ $("#list").removeAttribute("aria-busy") }
 }
 
+// ---------- synthèse du jour (rédigée par Albert, stockée en base) ----------
+// Le texte vient d'une IA : tout est échappé, seuls « ## titre » et « - puce » sont mis en forme.
+function miseEnForme(texte){
+  let html="", liste=false;
+  for(const brut of texte.split("\n")){
+    const l=brut.trim().replace(/\*\*/g,"");
+    const puce=/^[-*•]\s+/.test(l);
+    if(liste&&!puce){html+="</ul>";liste=false}
+    if(!l)continue;
+    if(/^#{1,4}\s/.test(l))html+=`<h3 class="fr-h6">${esc(l.replace(/^#+\s*/,""))}</h3>`;
+    else if(puce){if(!liste){html+="<ul>";liste=true}html+=`<li>${esc(l.replace(/^[-*•]\s+/,""))}</li>`}
+    else html+=`<p>${esc(l)}</p>`;
+  }
+  return html+(liste?"</ul>":"");
+}
+
+async function chargerResume(jour){
+  try{
+    const r=await api("resume",{jour});
+    if(!r.synthese)return;
+    const s=$("#jour");
+    if(!s.options.length)r.jours.forEach(j=>s.add(new Option(fmtJ(j),j)));
+    s.value=r.synthese.jour;
+    $("#resume").innerHTML=miseEnForme(r.synthese.texte);
+    $("#resume-info").textContent=`${r.synthese.nb_articles} articles résumés par ${r.synthese.modele}, le ${fmtH(r.synthese.cree)}.`;
+    $("#bloc-resume").hidden=false; $("#sans-resume").hidden=true;
+  }catch(e){}   // la synthèse est un plus : son absence ne bloque pas la page
+}
+$("#jour").addEventListener("change",e=>chargerResume(e.target.value));
+
 (async()=>{
-  $("#list").innerHTML='<li class="empty">Chargement des actualités…</li>';
+  $("#list").innerHTML='<li><p class="fr-mb-0">Chargement des actualités…</p></li>';
   try{ construire(await api("referentiel")); }catch(e){ erreur(e); return; }
+  chargerResume();
   await actualiser();
-  if(document.fonts)document.fonts.ready.then(actualiser);   // recalcule la largeur des étiquettes
+  if(document.fonts)document.fonts.ready.then(actualiser);   // recalcule la largeur des étiquettes de la carte
 })();
 </script>
 </body>

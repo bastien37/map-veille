@@ -37,6 +37,7 @@ from pathlib import Path
 import feedparser
 
 import base   # stockage SQLite (collecteur/base.py)
+import synthese   # synthèse quotidienne par l'API Albert (collecteur/synthese.py)
 
 RACINE = Path(__file__).resolve().parent.parent
 REGLES = RACINE / "collecteur" / "regles.json"
@@ -332,6 +333,13 @@ def main(argv=None):
 
     publies = cx.execute("SELECT COUNT(*) FROM fil WHERE date_pub >= ?",
                          ((MAINTENANT - base.DUREE_FIL).isoformat(),)).fetchone()[0]
+    # 5. Synthèse IA du jour et de la veille (facultative : seulement si la clé Albert est définie)
+    if os.environ.get("ALBERT_API_KEY") and not args.hors_ligne:
+        try:
+            for jour, n in synthese.generer(cx, MAINTENANT):
+                print(f"Synthèse Albert du {jour} : {n} articles résumés.")
+        except Exception as e:   # l'IA en panne ne doit pas faire échouer la collecte
+            print(f"[erreur] Synthèse Albert : {e}")
     a_trier = cx.execute("SELECT COUNT(*) FROM a_trier").fetchone()[0]
     total = cx.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
     cx.close()
