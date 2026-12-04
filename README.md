@@ -89,7 +89,11 @@ $env:ALBERT_API_KEY = "..."
 uv run collecteur/collect.py                                  # collecte, puis synthèse
 uv run collecteur/synthese.py                                 # synthèse seule (aujourd'hui et hier)
 uv run collecteur/synthese.py --jour 2026-12-03 --forcer      # refaire un jour précis
+uv run collecteur/synthese.py --modeles                       # liste les modèles de chat disponibles
+$env:ALBERT_MODELE = "nom-du-modele"                          # en choisir un (sinon : le premier de la liste)
 ```
+
+La réponse d'Albert est reçue en streaming : un modèle lent ne coupe pas la connexion tant qu'il continue d'écrire. S'il ne répond plus pendant 2 minutes, choisissez un modèle plus léger avec `ALBERT_MODELE`.
 
 Sur Alwaysdata, ajouter `ALBERT_API_KEY` dans les variables d'environnement de la tâche planifiée.
 
