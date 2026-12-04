@@ -176,3 +176,19 @@ def test_envoi_smtp_comme_petit_bout(monkeypatch):
         raise OSError("connexion refusée")
     monkeypatch.setattr(courriel.smtplib, "SMTP", panne)
     assert courriel.envoyer(["a@ecole.test"], "Sujet", "Texte") == 0   # noté dans les journaux, pas d'exception
+
+
+def test_supprimer_mon_compte(chemin, boite):
+    eleve = connecter(TestClient(serveur.app), chemin, "eleve@ecole.test")
+    assert eleve.delete("/api/compte").json() == {"supprime": True}
+    eleve.cookies.clear()
+    assert eleve.post("/api/compte/connexion", json={"email": "eleve@ecole.test", "mot_de_passe": "mot-de-passe-de-test"}).status_code == 401
+    chef = connecter(TestClient(serveur.app), chemin, "chef@ailleurs.test")
+    assert chef.delete("/api/compte").status_code == 422   # l'administrateur par défaut reste
+
+
+def test_page_mentions_publique(chemin, monkeypatch):
+    monkeypatch.setenv("MAP_RESPONSABLE", "Jean <Dupont>")
+    page = TestClient(serveur.app).get("/mentions")
+    assert page.status_code == 200 and "Jean &lt;Dupont&gt;" in page.text and "{{" not in page.text
+    assert "alwaysdata" in page.text and "partiellement conforme" in page.text

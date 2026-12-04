@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="fr" data-fr-scheme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<meta name="format-detection" content="telephone=no">
+<title>Mentions légales et données personnelles – MAP</title>
+<!-- Système de design de l'État (DSFR v1.15.4), servi localement depuis site/dsfr/ -->
+<link rel="stylesheet" href="dsfr/dsfr.min.css">
+<link rel="apple-touch-icon" href="dsfr/favicon/apple-touch-icon.png">
+<link rel="icon" href="dsfr/favicon/favicon.svg" type="image/svg+xml">
+<link rel="shortcut icon" href="dsfr/favicon/favicon.ico" type="image/x-icon">
+<link rel="manifest" href="dsfr/favicon/manifest.webmanifest" crossorigin="use-credentials">
+<style>
+/* Icônes DSFR utilisées (évite de charger toute la feuille utilitaire de 15 Mo) */
+.fr-icon-theme-fill::before,.fr-icon-theme-fill::after{-webkit-mask-image:url(dsfr/icons/system/fr--theme-fill.svg);mask-image:url(dsfr/icons/system/fr--theme-fill.svg)}
+.fr-icon-sparkling-2-line::before,.fr-icon-sparkling-2-line::after{-webkit-mask-image:url(dsfr/icons/weather/sparkling-2-line.svg);mask-image:url(dsfr/icons/weather/sparkling-2-line.svg)}
+.fr-icon-account-circle-line::before,.fr-icon-account-circle-line::after{-webkit-mask-image:url(dsfr/icons/user/account-circle-line.svg);mask-image:url(dsfr/icons/user/account-circle-line.svg)}
+.fr-icon-settings-5-line::before,.fr-icon-settings-5-line::after{-webkit-mask-image:url(dsfr/icons/system/settings-5-line.svg);mask-image:url(dsfr/icons/system/settings-5-line.svg)}
+.fr-icon-refresh-line::before,.fr-icon-refresh-line::after{-webkit-mask-image:url(dsfr/icons/system/refresh-line.svg);mask-image:url(dsfr/icons/system/refresh-line.svg)}
+
+.logo-eae{display:block;width:9rem;height:auto}
+.fr-table td,.fr-table th{white-space:normal}   /* cellules sur plusieurs lignes : tableau lisible sans défilement */
+:root:not([data-fr-theme="dark"]) .logo-eae--sombre,[data-fr-theme="dark"] .logo-eae--clair{display:none!important}   /* plus fort que les règles img du DSFR */
+</style>
+</head>
+<body>
+<header role="banner" class="fr-header">
+  <div class="fr-header__body">
+    <div class="fr-container">
+      <div class="fr-header__body-row">
+        <div class="fr-header__brand fr-enlarge-link">
+          <div class="fr-header__brand-top">
+            <div class="fr-header__operator">
+              <img class="logo-eae logo-eae--clair" src="logo-eae.png" width="576" height="200" alt="École de l'air et de l'espace">
+              <img class="logo-eae logo-eae--sombre" src="logo-eae-sombre.png" width="576" height="200" alt="École de l'air et de l'espace">
+            </div>
+            <div class="fr-header__navbar">
+              <button class="fr-btn--menu fr-btn" data-fr-opened="false" aria-controls="menu-modal" aria-haspopup="menu" id="btn-menu" title="Menu">Menu</button>
+            </div>
+          </div>
+          <div class="fr-header__service">
+            <a href="./" title="Accueil – MAP"><p class="fr-header__service-title">MAP</p></a>
+            <p class="fr-header__service-tagline">Monitoring de l'Actualité Planétaire</p>
+          </div>
+        </div>
+        <div class="fr-header__tools">
+          <div class="fr-header__tools-links">
+            <ul class="fr-btns-group">
+              <li><button class="fr-btn fr-btn--display" aria-controls="fr-theme-modal" data-fr-opened="false">Paramètres d'affichage</button></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="fr-header__menu fr-modal" id="menu-modal" aria-labelledby="btn-menu">
+    <div class="fr-container">
+      <button class="fr-btn--close fr-btn" aria-controls="menu-modal" title="Fermer">Fermer</button>
+      <div class="fr-header__menu-links"></div>
+    </div>
+  </div>
+</header>
+
+<main id="contenu" role="main" class="fr-container fr-py-6w">
+  <div class="fr-grid-row fr-grid-row--center"><div class="fr-col-12 fr-col-lg-9">
+  <h1>Mentions légales et données personnelles</h1>
+
+  <h2 id="editeur">Éditeur</h2>
+  <p>MAP (Monitoring de l'Actualité Planétaire) est édité par {{editeur}}.<br>
+  Responsable de la publication : {{responsable}}.<br>
+  Contact : <a href="mailto:{{contact}}">{{contact}}</a></p>
+
+  <h2 id="hebergement">Hébergement</h2>
+  <p>SARL alwaysdata, 91 rue du Faubourg Saint-Honoré, 75008 Paris, France – RCS Paris 492 893 490.
+  Les données sont hébergées en France.</p>
+
+  <h2 id="contenus">Contenus</h2>
+  <p>MAP reprend uniquement le titre, la source, la date et le lien des articles publiés par les médias et les organismes cités ;
+  les articles restent la propriété de leurs auteurs et s'ouvrent sur leur site d'origine.</p>
+  <p>Les synthèses et les propositions de classement sont produites automatiquement par Albert, l'intelligence artificielle
+  de l'État (DINUM), à partir des seuls titres. Elles peuvent contenir des erreurs : vérifiez toujours dans les articles.
+  Aucune donnée personnelle n'est envoyée à Albert.</p>
+  <p>Pour signaler un contenu, écrivez à <a href="mailto:{{contact}}">{{contact}}</a>.</p>
+
+  <h2 id="donnees">Données personnelles</h2>
+  <p><strong>Responsable du traitement :</strong> {{responsable_traitement}}.</p>
+  <div class="fr-table fr-table--no-caption"><div class="fr-table__wrapper"><div class="fr-table__container" tabindex="0" aria-label="Données traitées (tableau défilant)"><div class="fr-table__content">
+  <table>
+    <caption>Données traitées</caption>
+    <thead><tr><th scope="col">Données</th><th scope="col">Pourquoi</th><th scope="col">Durée de conservation</th></tr></thead>
+    <tbody>
+      <tr><td>Adresse e-mail et mot de passe (chiffré de façon irréversible)</td><td>Réserver MAP aux personnes autorisées</td><td>Jusqu'à la suppression du compte</td></tr>
+      <tr><td>Choix d'e-mails (synthèses, zones, thèmes)</td><td>Envoyer les synthèses demandées</td><td>Jusqu'à la suppression du compte</td></tr>
+      <tr><td>Dates d'ouverture du site</td><td>Statistiques de fréquentation pour améliorer l'outil</td><td>12 mois</td></tr>
+      <tr><td>Cookie de session</td><td>Rester connecté</td><td>30 jours</td></tr>
+      <tr><td>Liens envoyés par e-mail (confirmation, mot de passe oublié)</td><td>Vérifier l'adresse, changer de mot de passe</td><td>24 h et 1 h</td></tr>
+    </tbody>
+  </table>
+  </div></div></div></div>
+  <p><strong>Destinataires :</strong> les administrateurs de MAP et l'hébergeur (alwaysdata), qui agit pour le compte du responsable du traitement. Les données ne sont ni vendues ni transmises à des tiers.</p>
+  <p><strong>Vos droits :</strong> vous pouvez accéder à vos données et les modifier (menu « Mon compte »), supprimer votre compte à tout moment
+  (« Mon compte » > « Supprimer mon compte »), et vous opposer à un traitement ou demander des informations en écrivant à
+  <a href="mailto:{{contact}}">{{contact}}</a>. Vous pouvez aussi adresser une réclamation à la
+  <a href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noopener" title="CNIL, déposer une plainte – nouvelle fenêtre">CNIL</a>.</p>
+  <p><strong>Cookies :</strong> MAP n'utilise qu'un cookie, strictement nécessaire à la connexion ; il ne sert pas à suivre votre navigation et
+  n'exige donc pas de consentement. Le choix du thème clair ou sombre est gardé dans votre navigateur.</p>
+
+  <h2 id="accessibilite">Accessibilité</h2>
+  <p>MAP est <strong>partiellement conforme</strong> au référentiel général d'amélioration de l'accessibilité (RGAA) : il utilise le Système de design de l'État,
+  et ses pages ont été contrôlées automatiquement (outil axe-core, critères WCAG 2.1 A et AA) sans anomalie, mais elles n'ont pas fait l'objet d'un audit complet.
+  Pour signaler une difficulté d'accès, écrivez à <a href="mailto:{{contact}}">{{contact}}</a>. Sans réponse satisfaisante, vous pouvez saisir le
+  <a href="https://formulaire.defenseurdesdroits.fr/" target="_blank" rel="noopener" title="Défenseur des droits – nouvelle fenêtre">Défenseur des droits</a>.</p>
+  </div></div>
+</main>
+
+<footer class="fr-footer" role="contentinfo" id="pied">
+  <div class="fr-container">
+    <div class="fr-footer__body">
+      <div class="fr-footer__brand fr-enlarge-link">
+        <a class="fr-footer__brand-link" href="./" title="Retour à l'accueil – MAP">
+          <img class="fr-footer__logo logo-eae logo-eae--clair" src="logo-eae.png" width="576" height="200" alt="École de l'air et de l'espace">
+          <img class="fr-footer__logo logo-eae logo-eae--sombre" src="logo-eae-sombre.png" width="576" height="200" alt="École de l'air et de l'espace">
+        </a>
+      </div>
+      <div class="fr-footer__content">
+        <p class="fr-footer__content-desc">Sources : <span id="srcs">…</span>. Seuls le titre, la source, la date et le lien de chaque article sont repris ; l'article complet s'ouvre sur le site du média.</p>
+        <ul class="fr-footer__content-list">
+          <li class="fr-footer__content-item"><a class="fr-footer__content-link" href="docs">Documentation de l'API</a></li>
+          <li class="fr-footer__content-item"><a class="fr-footer__content-link" href="admin">Administration</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="fr-footer__bottom">
+      <ul class="fr-footer__bottom-list">
+        <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="mentions">Mentions légales et données personnelles</a></li>
+        <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="mentions#accessibilite">Accessibilité : partiellement conforme</a></li>
+        <li class="fr-footer__bottom-item">
+          <button class="fr-footer__bottom-link fr-icon-theme-fill fr-btn--icon-left" aria-controls="fr-theme-modal" data-fr-opened="false">Paramètres d'affichage</button>
+        </li>
+      </ul>
+      <div class="fr-footer__bottom-copy">
+        <p>Projet pluridisciplinaire – École de l'air et de l'espace. Synthèses rédigées avec Albert, l'IA de l'État.</p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- Paramètres d'affichage (thème clair, sombre ou système), composant officiel du DSFR -->
+<dialog id="fr-theme-modal" class="fr-modal" aria-labelledby="fr-theme-modal-title">
+  <div class="fr-container fr-container--fluid fr-container-md">
+    <div class="fr-grid-row fr-grid-row--center">
+      <div class="fr-col-12 fr-col-md-6 fr-col-lg-4">
+        <div class="fr-modal__body">
+          <div class="fr-modal__header">
+            <button aria-controls="fr-theme-modal" title="Fermer" type="button" class="fr-btn--close fr-btn">Fermer</button>
+          </div>
+          <div class="fr-modal__content">
+            <h2 id="fr-theme-modal-title" class="fr-modal__title">Paramètres d'affichage</h2>
+            <div id="fr-display" class="fr-display">
+              <fieldset class="fr-fieldset" id="display-fieldset">
+                <legend class="fr-fieldset__legend--regular fr-fieldset__legend">Choisissez un thème pour personnaliser l'apparence du site.</legend>
+                <div class="fr-fieldset__element">
+                  <div class="fr-radio-group fr-radio-rich">
+                    <input value="light" type="radio" id="fr-radios-theme-light" name="fr-radios-theme">
+                    <label class="fr-label" for="fr-radios-theme-light">Thème clair</label>
+                    <div class="fr-radio-rich__pictogram">
+                      <svg aria-hidden="true" class="fr-artwork" viewBox="0 0 80 80" width="80px" height="80px">
+                        <use class="fr-artwork-decorative" href="dsfr/artwork/pictograms/environment/sun.svg#artwork-decorative"></use>
+                        <use class="fr-artwork-minor" href="dsfr/artwork/pictograms/environment/sun.svg#artwork-minor"></use>
+                        <use class="fr-artwork-major" href="dsfr/artwork/pictograms/environment/sun.svg#artwork-major"></use>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <div class="fr-fieldset__element">
+                  <div class="fr-radio-group fr-radio-rich">
+                    <input value="dark" type="radio" id="fr-radios-theme-dark" name="fr-radios-theme">
+                    <label class="fr-label" for="fr-radios-theme-dark">Thème sombre</label>
+                    <div class="fr-radio-rich__pictogram">
+                      <svg aria-hidden="true" class="fr-artwork" viewBox="0 0 80 80" width="80px" height="80px">
+                        <use class="fr-artwork-decorative" href="dsfr/artwork/pictograms/environment/moon.svg#artwork-decorative"></use>
+                        <use class="fr-artwork-minor" href="dsfr/artwork/pictograms/environment/moon.svg#artwork-minor"></use>
+                        <use class="fr-artwork-major" href="dsfr/artwork/pictograms/environment/moon.svg#artwork-major"></use>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <div class="fr-fieldset__element">
+                  <div class="fr-radio-group fr-radio-rich">
+                    <input value="system" type="radio" id="fr-radios-theme-system" name="fr-radios-theme">
+                    <label class="fr-label" for="fr-radios-theme-system">Système
+                      <span class="fr-hint-text">Utilise les paramètres système</span></label>
+                    <div class="fr-radio-rich__pictogram">
+                      <svg aria-hidden="true" class="fr-artwork" viewBox="0 0 80 80" width="80px" height="80px">
+                        <use class="fr-artwork-decorative" href="dsfr/artwork/pictograms/system/system.svg#artwork-decorative"></use>
+                        <use class="fr-artwork-minor" href="dsfr/artwork/pictograms/system/system.svg#artwork-minor"></use>
+                        <use class="fr-artwork-major" href="dsfr/artwork/pictograms/system/system.svg#artwork-major"></use>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              </fieldset>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script type="module" src="dsfr/dsfr.module.min.js"></script>
+<script nomodule src="dsfr/dsfr.nomodule.min.js"></script>
+</body>
+</html>

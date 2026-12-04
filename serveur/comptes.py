@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
 import base
@@ -205,6 +205,20 @@ def page_connexion():
     return FileResponse(PAGE_CONNEXION, headers={"Cache-Control": "no-store"})
 
 
+@routeur.get("/mentions", include_in_schema=False)
+def page_mentions():
+    """Mentions légales et données personnelles : publiques (consultables avant de créer un compte)."""
+    import html
+    editeur = os.environ.get("MAP_EDITEUR") or "l'équipe du projet pluridisciplinaire MAP de l'École de l'air et de l'espace"
+    valeurs = {"editeur": editeur, "responsable": os.environ.get("MAP_RESPONSABLE") or "à compléter (MAP_RESPONSABLE)",
+               "contact": os.environ.get("MAP_CONTACT") or admin_par_defaut() or "à compléter (MAP_CONTACT)",
+               "responsable_traitement": os.environ.get("MAP_RESPONSABLE_TRAITEMENT") or editeur}
+    page = (RACINE / "site" / "mentions.html").read_text(encoding="utf-8")
+    for cle, valeur in valeurs.items():
+        page = page.replace("{{" + cle + "}}", html.escape(valeur))
+    return HTMLResponse(page)
+
+
 # ---------------------------------------------------------------------------
 # Inscription, connexion, mot de passe oublié
 # ---------------------------------------------------------------------------
@@ -357,6 +371,18 @@ def preferences(p: Preferences, u=Depends(utilisateur), cx=Depends(connexion_ecr
             cx.execute(f"UPDATE utilisateurs SET {colonne} = ? WHERE id = ?", (v, u["id"]))
     cx.commit()
     return _compte(cx.execute("SELECT * FROM utilisateurs WHERE id = ?", (u["id"],)).fetchone())
+
+
+@routeur.delete("/api/compte", tags=["compte"], summary="Supprimer son compte et ses données (droit à l'effacement)")
+def supprimer_mon_compte(request: Request, u=Depends(utilisateur), cx=Depends(connexion_ecriture)):
+    if u["email"] == admin_par_defaut():
+        raise HTTPException(422, "L'administrateur par défaut (MAP_ADMIN_EMAIL) ne peut pas supprimer son compte.")
+    cx.execute("DELETE FROM utilisateurs WHERE id = ?", (u["id"],))   # sessions, liens et visites suivent (cascade)
+    cx.commit()
+    reponse = JSONResponse({"supprime": True})
+    reponse.delete_cookie(COOKIE, path="/", secure=request.url.scheme == "https"
+                          or request.headers.get("x-forwarded-proto") == "https", httponly=True, samesite="lax")
+    return reponse
 
 
 # ---------------------------------------------------------------------------

@@ -1,42 +1,44 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-fr-scheme="system">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>MAP – Administration</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<!-- Système de design de l'État (DSFR), comme le site : police Marianne, couleurs et thèmes clair/sombre -->
+<link rel="stylesheet" href="dsfr/dsfr.min.css">
+<link rel="icon" href="dsfr/favicon/favicon.svg" type="image/svg+xml">
 <style>
-/* Layout : console d'exploitation — bandeau, onglets, une vue de travail à la fois ; mêmes jetons que le site public */
+/* Console d'exploitation : onglets, une vue de travail à la fois. Couleurs = jetons du DSFR (thèmes clair et sombre). */
 :root{
-  --bg:#eef1f4; --panel:#ffffff; --ink:#14213a; --muted:#5b6679; --line:#d5dbe3; --soft:#f5f7fa;
-  --accent:#1f4690; --accentbg:#e6edf8; --heat1:#dbe4f3; --heat2:#b3c6e6; --heat3:#7d9ccf; --heat4:#3d63a8;
-  --ok:#1e7a46; --okbg:#e5f4ea; --warn:#a15c07; --warnbg:#fdf1de; --err:#b42318; --errbg:#fde8e6;
-  --display:"Saira Condensed","Arial Narrow",sans-serif;
-  --body:"IBM Plex Sans",system-ui,sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,monospace;
+  --bg:var(--background-alt-grey); --panel:var(--background-default-grey); --ink:var(--text-default-grey);
+  --muted:var(--text-mention-grey); --line:var(--border-default-grey); --soft:var(--background-contrast-grey);
+  --accent:var(--text-action-high-blue-france); --accentbg:var(--background-action-low-blue-france);
+  --heat1:var(--blue-france-925-125); --heat2:var(--blue-france-850-200); --heat3:var(--blue-france-main-525); --heat4:var(--blue-france-sun-113-625);
+  --ok:var(--text-default-success); --okbg:var(--background-contrast-success);
+  --warn:var(--text-default-warning); --warnbg:var(--background-contrast-warning);
+  --err:var(--text-default-error); --errbg:var(--background-contrast-error);
+  --display:Marianne,arial,sans-serif; --body:Marianne,arial,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#0f1522; --panel:#161e2e; --ink:#e6ebf3; --muted:#9aa6ba; --line:#2a3447; --soft:#1b2436;
-  --accent:#86a8e6; --accentbg:#1e2d4a; --heat1:#1e2d4a; --heat2:#28447a; --heat3:#3a63a8; --heat4:#6f95db;
-  --ok:#5fd18f; --okbg:#143222; --warn:#f2b45a; --warnbg:#3a2a12; --err:#ff8a7e; --errbg:#3d1714; color-scheme:dark}}
 *{box-sizing:border-box}
+.fr-icon-arrow-right-line::before{-webkit-mask-image:url(dsfr/icons/arrows/arrow-right-line.svg);mask-image:url(dsfr/icons/arrows/arrow-right-line.svg)}
+.fr-icon-logout-box-r-line::before{-webkit-mask-image:url(dsfr/icons/system/logout-box-r-line.svg);mask-image:url(dsfr/icons/system/logout-box-r-line.svg)}
+.logo-eae{display:block;width:9rem;height:auto}
+:root:not([data-fr-theme="dark"]) .logo-eae--sombre,[data-fr-theme="dark"] .logo-eae--clair{display:none!important}   /* plus fort que les règles img du DSFR */
 html,body{margin:0}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
 .wrap{max-width:1280px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:16px}
-header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px}
-h1{font-family:var(--display);font-weight:700;font-size:2.1rem;line-height:1;margin:0;letter-spacing:.02em}
-h1 span{font-weight:500;color:var(--muted);font-size:1.05rem;letter-spacing:.06em;text-transform:uppercase;margin-left:10px}
-header a{color:var(--accent);font-weight:600;font-size:.9rem}
-h2{font-family:var(--display);font-weight:700;font-size:1.3rem;margin:0;letter-spacing:.02em}
+.wrap h1{margin:0}
+.wrap h2{font-weight:700;font-size:1.25rem;line-height:1.4;margin:0}
 .muted{color:var(--muted)}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 
 /* Onglets */
 nav[role=tablist]{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
-nav button{font:inherit;font-weight:600;font-size:.92rem;background:none;border:none;border-bottom:3px solid transparent;color:var(--muted);padding:10px 14px;cursor:pointer;white-space:nowrap;display:flex;gap:8px;align-items:center}
-nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+nav[role=tablist] button{font:inherit;font-weight:600;font-size:.92rem;background:none;border:none;border-bottom:3px solid transparent;color:var(--muted);padding:10px 14px;cursor:pointer;white-space:nowrap;display:flex;gap:8px;align-items:center}
+nav[role=tablist] button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
 .compte{font-family:var(--mono);font-size:.72rem;background:var(--warnbg);color:var(--warn);padding:1px 7px;border-radius:999px}
 .compte:empty{display:none}
 
@@ -51,9 +53,10 @@ nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent
 .defile{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:.88rem}
 th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{font-family:var(--display);font-weight:600;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+th{font-weight:700;font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 td.n,th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
-td.h1{background:var(--heat1)} td.h2{background:var(--heat2)} td.h3{background:var(--heat3);color:#fff} td.h4{background:var(--heat4);color:#fff}
+/* nuances choisies pour un contraste suffisant du texte (RGAA 3.2) dans les deux thèmes */
+td.h1{background:var(--blue-france-975-75)} td.h2{background:var(--heat1)} td.h3{background:var(--heat2)} td.h4{background:var(--heat4);color:var(--text-inverted-grey)}
 
 /* Formulaires */
 .filtres{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
@@ -61,19 +64,20 @@ td.h1{background:var(--heat1)} td.h2{background:var(--heat2)} td.h3{background:v
 input,select,button{font:inherit;font-size:.88rem}
 input[type=search],select{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:4px;padding:6px 8px;min-width:0}
 input[type=search]{width:min(320px,100%)}
-.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:4px;padding:6px 12px;cursor:pointer;font-weight:500;white-space:nowrap}
-.btn:hover{background:var(--soft)}
-.btn.primaire{background:var(--accent);border-color:var(--accent);color:var(--panel)}
-.btn.danger{color:var(--err)}
+/* Boutons au style des boutons DSFR (secondaire, principal, et rouge pour les actions destructrices) */
+.btn{border:1px solid var(--border-action-high-blue-france);background:transparent;color:var(--text-action-high-blue-france);padding:.25rem .75rem;min-height:2rem;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--background-default-grey-hover)}
+.btn.primaire{background:var(--background-action-high-blue-france);border-color:var(--background-action-high-blue-france);color:var(--text-inverted-blue-france)}
+.btn.primaire:hover{background:var(--background-action-high-blue-france-hover)}
+.btn.danger{color:var(--text-default-error);border-color:var(--border-plain-error)}
 .btn:disabled{opacity:.5;cursor:default}
-:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
 
 /* Lignes d'articles */
 .articles{list-style:none;margin:0;padding:0}
 .articles li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
 .articles li:last-child{border-bottom:none}
 .articles h3{font-size:.95rem;font-weight:600;margin:0 0 3px}
-.articles h3 a{color:inherit;text-decoration:none} .articles h3 a:hover{text-decoration:underline}
+.articles h3 a{color:inherit;text-decoration:none;background-image:none} .articles h3 a:hover{text-decoration:underline}
 .meta{font-family:var(--mono);font-size:.72rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 10px}
 .actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
 .pastille{font-family:var(--mono);font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;padding:1px 6px;border-radius:3px}
@@ -129,14 +133,51 @@ form.fiche textarea{min-height:56px;resize:vertical}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>MAP<span>Administration</span></h1>
-    <span style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap">
-      <a href="/" target="_blank" rel="noopener">Voir le site ↗</a>
-      <button class="btn" id="deconnexion" type="button">Se déconnecter</button>
-    </span>
-  </header>
+<div class="fr-skiplinks">
+  <nav class="fr-container" role="navigation" aria-label="Accès rapide">
+    <ul class="fr-skiplinks__list"><li><a class="fr-link" href="#contenu">Contenu</a></li></ul>
+  </nav>
+</div>
+<header role="banner" class="fr-header">
+  <div class="fr-header__body">
+    <div class="fr-container">
+      <div class="fr-header__body-row">
+        <div class="fr-header__brand fr-enlarge-link">
+          <div class="fr-header__brand-top">
+            <div class="fr-header__operator">
+              <img class="logo-eae logo-eae--clair" src="logo-eae.png" width="576" height="200" alt="École de l'air et de l'espace">
+              <img class="logo-eae logo-eae--sombre" src="logo-eae-sombre.png" width="576" height="200" alt="École de l'air et de l'espace">
+            </div>
+            <div class="fr-header__navbar">
+              <button class="fr-btn--menu fr-btn" data-fr-opened="false" aria-controls="menu-modal" aria-haspopup="menu" id="btn-menu" title="Menu">Menu</button>
+            </div>
+          </div>
+          <div class="fr-header__service">
+            <a href="admin" title="Administration – MAP"><p class="fr-header__service-title">MAP <span class="fr-badge fr-badge--sm fr-badge--green-menthe">Administration</span></p></a>
+            <p class="fr-header__service-tagline">Monitoring de l'Actualité Planétaire</p>
+          </div>
+        </div>
+        <div class="fr-header__tools">
+          <div class="fr-header__tools-links">
+            <ul class="fr-btns-group">
+              <li><a class="fr-btn fr-icon-arrow-right-line" href="/" target="_blank" rel="noopener" title="Voir le site – nouvelle fenêtre">Voir le site</a></li>
+              <li><button class="fr-btn fr-btn--display" aria-controls="fr-theme-modal" data-fr-opened="false">Paramètres d'affichage</button></li>
+              <li><button class="fr-btn fr-icon-logout-box-r-line" id="deconnexion" type="button">Se déconnecter</button></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="fr-header__menu fr-modal" id="menu-modal" aria-labelledby="btn-menu">
+    <div class="fr-container">
+      <button class="fr-btn--close fr-btn" aria-controls="menu-modal" title="Fermer">Fermer</button>
+      <div class="fr-header__menu-links"></div>
+    </div>
+  </div>
+</header>
+<main class="wrap" id="contenu" role="main">
+  <h1 class="fr-h3">Administration</h1>
 
   <nav role="tablist" aria-label="Sections">
     <button role="tab" id="t-tableau" aria-controls="v-tableau" aria-selected="true">Tableau de bord</button>
@@ -271,8 +312,74 @@ form.fiche textarea{min-height:56px;resize:vertical}
     </div>
   </section>
 
-</div>
+</main>
 <div id="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- Paramètres d'affichage (thème clair, sombre ou système), composant officiel du DSFR -->
+<dialog id="fr-theme-modal" class="fr-modal" aria-labelledby="fr-theme-modal-title">
+  <div class="fr-container fr-container--fluid fr-container-md">
+    <div class="fr-grid-row fr-grid-row--center">
+      <div class="fr-col-12 fr-col-md-6 fr-col-lg-4">
+        <div class="fr-modal__body">
+          <div class="fr-modal__header">
+            <button aria-controls="fr-theme-modal" title="Fermer" type="button" class="fr-btn--close fr-btn">Fermer</button>
+          </div>
+          <div class="fr-modal__content">
+            <h2 id="fr-theme-modal-title" class="fr-modal__title">Paramètres d'affichage</h2>
+            <div id="fr-display" class="fr-display">
+              <fieldset class="fr-fieldset" id="display-fieldset">
+                <legend class="fr-fieldset__legend--regular fr-fieldset__legend">Choisissez un thème pour personnaliser l'apparence du site.</legend>
+                <div class="fr-fieldset__element">
+                  <div class="fr-radio-group fr-radio-rich">
+                    <input value="light" type="radio" id="fr-radios-theme-light" name="fr-radios-theme">
+                    <label class="fr-label" for="fr-radios-theme-light">Thème clair</label>
+                    <div class="fr-radio-rich__pictogram">
+                      <svg aria-hidden="true" class="fr-artwork" viewBox="0 0 80 80" width="80px" height="80px">
+                        <use class="fr-artwork-decorative" href="dsfr/artwork/pictograms/environment/sun.svg#artwork-decorative"></use>
+                        <use class="fr-artwork-minor" href="dsfr/artwork/pictograms/environment/sun.svg#artwork-minor"></use>
+                        <use class="fr-artwork-major" href="dsfr/artwork/pictograms/environment/sun.svg#artwork-major"></use>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <div class="fr-fieldset__element">
+                  <div class="fr-radio-group fr-radio-rich">
+                    <input value="dark" type="radio" id="fr-radios-theme-dark" name="fr-radios-theme">
+                    <label class="fr-label" for="fr-radios-theme-dark">Thème sombre</label>
+                    <div class="fr-radio-rich__pictogram">
+                      <svg aria-hidden="true" class="fr-artwork" viewBox="0 0 80 80" width="80px" height="80px">
+                        <use class="fr-artwork-decorative" href="dsfr/artwork/pictograms/environment/moon.svg#artwork-decorative"></use>
+                        <use class="fr-artwork-minor" href="dsfr/artwork/pictograms/environment/moon.svg#artwork-minor"></use>
+                        <use class="fr-artwork-major" href="dsfr/artwork/pictograms/environment/moon.svg#artwork-major"></use>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <div class="fr-fieldset__element">
+                  <div class="fr-radio-group fr-radio-rich">
+                    <input value="system" type="radio" id="fr-radios-theme-system" name="fr-radios-theme">
+                    <label class="fr-label" for="fr-radios-theme-system">Système
+                      <span class="fr-hint-text">Utilise les paramètres système</span></label>
+                    <div class="fr-radio-rich__pictogram">
+                      <svg aria-hidden="true" class="fr-artwork" viewBox="0 0 80 80" width="80px" height="80px">
+                        <use class="fr-artwork-decorative" href="dsfr/artwork/pictograms/system/system.svg#artwork-decorative"></use>
+                        <use class="fr-artwork-minor" href="dsfr/artwork/pictograms/system/system.svg#artwork-minor"></use>
+                        <use class="fr-artwork-major" href="dsfr/artwork/pictograms/system/system.svg#artwork-major"></use>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              </fieldset>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script type="module" src="dsfr/dsfr.module.min.js"></script>
+<script nomodule src="dsfr/dsfr.nomodule.min.js"></script>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -564,26 +671,31 @@ async function chargerJournal(){
 function chargerCollectes(){chargerJournal();suivre()}
 
 // ---------- utilisateurs et statistiques de visites ----------
-function histo(sel,valeurs,etiquettes,titre){
-  const max=Math.max(1,...valeurs), pic=valeurs.indexOf(Math.max(...valeurs));
-  $(sel).innerHTML=valeurs.map((n,i)=>`<div title="${esc(titre(i))} : ${n} visite${n>1?"s":""}">
+function histo(sel,valeurs,etiquettes,titre,legende){
+  const max=Math.max(1,...valeurs), pic=valeurs.indexOf(Math.max(...valeurs)), b=$(sel);
+  b.innerHTML=valeurs.map((n,i)=>`<div title="${esc(titre(i))} : ${n} visite${n>1?"s":""}" aria-hidden="true">
     <i class="${n&&i===pic?"pic":""}" style="height:${100*n/max}%"></i><small>${etiquettes[i]}</small></div>`).join("");
+  // équivalent texte du graphique pour les lecteurs d'écran (RGAA 1.3)
+  b.setAttribute("role","img");
+  b.setAttribute("aria-label",`${legende}. `+(valeurs[pic]?`Pic : ${titre(pic)} (${valeurs[pic]} visites). `:"Aucune visite. ")+
+    valeurs.map((n,i)=>`${titre(i)} : ${n}`).join(" ; "));
 }
 async function chargerVisites(){
   const jours=+$("#u-periode").value, d=await api("visites",{params:{jours}});
   const dates=d.visites.map(v=>new Date(v));   // conversion UTC -> heure locale
   const heures=Array(24).fill(0), semaine=Array(7).fill(0);
   dates.forEach(x=>{heures[x.getHours()]++; semaine[(x.getDay()+6)%7]++});
-  histo("#u-heures",heures,heures.map((_,h)=>h%3?"":h+"h"),i=>`${i} h – ${i+1} h`);
+  histo("#u-heures",heures,heures.map((_,h)=>h%3?"":h+"h"),i=>`${i} h – ${i+1} h`,"Visites par heure de la journée");
   const J=["lun","mar","mer","jeu","ven","sam","dim"];
-  histo("#u-jours",semaine,J,i=>J[i]);
+  const JOURS=["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
+  histo("#u-jours",semaine,J,i=>JOURS[i],"Visites par jour de la semaine");
   const parJour={}, debut=new Date(); debut.setHours(0,0,0,0); debut.setDate(debut.getDate()-jours+1);
   for(let i=0;i<jours;i++){const x=new Date(debut);x.setDate(debut.getDate()+i);parJour[x.toDateString()]=0}
   dates.forEach(x=>{const k=x.toDateString(); if(k in parJour)parJour[k]++});
   const cles=Object.keys(parJour), pas=Math.ceil(cles.length/10);
   $("#u-dates").style.gridTemplateColumns=`repeat(${cles.length},1fr)`;
   histo("#u-dates",Object.values(parJour),cles.map((k,i)=>i%pas?"":new Date(k).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})),
-    i=>new Date(cles[i]).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}));
+    i=>new Date(cles[i]).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}),"Visites par jour");
   return dates.length;
 }
 async function chargerUtilisateurs(){

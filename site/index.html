@@ -258,6 +258,8 @@ svg.choix-pays .pays:not(.sel){opacity:.45}
     </div>
     <div class="fr-footer__bottom">
       <ul class="fr-footer__bottom-list">
+        <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="mentions">Mentions légales et données personnelles</a></li>
+        <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="mentions#accessibilite">Accessibilité : partiellement conforme</a></li>
         <li class="fr-footer__bottom-item">
           <button class="fr-footer__bottom-link fr-icon-theme-fill fr-btn--icon-left" aria-controls="fr-theme-modal" data-fr-opened="false">Paramètres d'affichage</button>
         </li>
@@ -313,6 +315,7 @@ svg.choix-pays .pays:not(.sel){opacity:.45}
           <div class="fr-modal__footer">
             <ul class="fr-btns-group fr-btns-group--inline-md">
               <li><button class="fr-btn fr-btn--secondary" type="button" id="deconnexion">Se déconnecter</button></li>
+              <li><button class="fr-btn fr-btn--tertiary-no-outline" type="button" id="supprimer-compte">Supprimer mon compte</button></li>
             </ul>
           </div>
         </div>
@@ -456,6 +459,13 @@ $("#form-compte").addEventListener("change",async()=>{   // enregistré à chaqu
     $("#compte-message").textContent=recus.length?`Enregistré : vous recevrez la synthèse ${recus.join(" et la synthèse ")}`+
       (c.zones.length||c.themes.length?", limitée à vos zones et thèmes.":".") : "Enregistré : vous ne recevez aucune synthèse par e-mail.";
   }catch(err){$("#compte-message").textContent="Échec de l'enregistrement, réessayez."; chargerCompte().catch(()=>{})}
+});
+$("#supprimer-compte").addEventListener("click",async()=>{
+  if(!confirm("Supprimer votre compte ? Votre adresse, vos choix d'e-mails et vos statistiques de visite seront effacés. Cette action est définitive."))return;
+  const r=await fetch("api/compte",{method:"DELETE"});
+  if(r.ok){location.href="/connexion";return}
+  let m="Suppression impossible.";try{m=(await r.json()).detail||m}catch{}
+  $("#compte-message").textContent=m;
 });
 $("#deconnexion").addEventListener("click",async()=>{await fetch("api/compte/deconnexion",{method:"POST"});location.href="/connexion"});
 

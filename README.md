@@ -137,6 +137,14 @@ Le site et l'API sont réservés aux utilisateurs connectés (adresse e-mail et 
 - **Mon compte** (en haut du site) : recevoir ou non la **synthèse par e-mail après chaque collecte**, et se déconnecter.
 - Les mots de passe sont hachés (scrypt) ; la session dure 30 jours (cookie `HttpOnly`). Retirer une adresse ou un domaine coupe aussi les sessions ouvertes.
 
+### Mentions légales, données personnelles et accessibilité
+
+La page publique `/mentions` (lien en pied de page) présente l'éditeur, l'hébergeur, les données personnelles traitées (avec leurs durées de conservation et les droits des utilisateurs), le cookie de session et l'état d'accessibilité. Les informations propres à l'équipe viennent du `.env` : `MAP_EDITEUR`, `MAP_RESPONSABLE`, `MAP_CONTACT` et `MAP_RESPONSABLE_TRAITEMENT`. **À faire valider par le délégué à la protection des données de l'École.**
+
+Chacun peut supprimer son compte depuis « Mon compte » (droit à l'effacement) ; l'administrateur par défaut ne le peut pas.
+
+Accessibilité : pages contrôlées avec axe-core (critères WCAG 2.1 A et AA) sans anomalie ; pas d'audit RGAA complet, d'où la mention « partiellement conforme ».
+
 ### Le fichier .env
 
 Les réglages sont dans un fichier `.env` à la racine (modèle : `.env.exemple`). Il n'est **jamais** versionné dans Git. Le serveur et la collecte le lisent ; une variable déjà définie dans l'environnement est prioritaire.
