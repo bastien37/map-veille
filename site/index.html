@@ -60,6 +60,12 @@ svg.choix .zone:not(.sel){opacity:.45}
 /* Sur petit écran, les étiquettes de la carte seraient illisibles : une liste de zones les remplace */
 #zonelist{display:none}
 @media (max-width:767.98px){svg .tag{display:none}#zonelist{display:flex}}
+/* Carte agrandie (fenêtre plein écran) : zoom par boutons, déplacement au doigt */
+#agrandir{display:none}
+@media (max-width:991.98px){#agrandir{display:inline-flex}}
+.zoom{overflow:auto;max-height:70vh;border:1px solid var(--border-default-grey);border-radius:.25rem;-webkit-overflow-scrolling:touch}
+.zoom svg{max-width:none}
+#zoom svg .tag{display:inline}
 #zonelist .fr-tag{gap:.5rem}
 #zonelist .nw{color:var(--text-default-warning);font-weight:700}
 #zonelist .fr-tag[aria-pressed="true"] .nw{color:inherit}
@@ -148,6 +154,7 @@ svg.choix .zone:not(.sel){opacity:.45}
       <div class="carte">
         <h2 class="fr-sr-only" id="titre-carte">Carte des zones</h2>
         <svg id="map" viewBox="0 0 960 480" role="group" aria-label="Carte du monde par zones : activez une zone pour filtrer le fil"></svg>
+        <button class="fr-btn fr-btn--secondary fr-btn--sm fr-mt-1w" id="agrandir" type="button" aria-controls="modal-carte" data-fr-opened="false">Agrandir la carte</button>
         <ul class="fr-tags-group fr-mt-2w" id="zonelist" aria-label="Zones"></ul>
         <div class="legende fr-text--xs fr-mt-1w fr-mb-0">
           <span>Nombre d'informations :</span>
@@ -219,6 +226,30 @@ svg.choix .zone:not(.sel){opacity:.45}
     </div>
   </div>
 </footer>
+
+<!-- Carte agrandie, surtout utile sur téléphone -->
+<dialog id="modal-carte" class="fr-modal" aria-labelledby="modal-carte-titre">
+  <div class="fr-container fr-container--fluid fr-container-md">
+    <div class="fr-grid-row fr-grid-row--center">
+      <div class="fr-col-12">
+        <div class="fr-modal__body">
+          <div class="fr-modal__header">
+            <button aria-controls="modal-carte" title="Fermer" type="button" class="fr-btn--close fr-btn">Fermer</button>
+          </div>
+          <div class="fr-modal__content">
+            <h2 id="modal-carte-titre" class="fr-modal__title">Carte des zones</h2>
+            <ul class="fr-btns-group fr-btns-group--inline fr-btns-group--sm">
+              <li><button class="fr-btn fr-btn--secondary" type="button" id="zoom-moins" aria-label="Dézoomer">−</button></li>
+              <li><button class="fr-btn fr-btn--secondary" type="button" id="zoom-plus" aria-label="Zoomer">+</button></li>
+            </ul>
+            <p class="fr-text--xs fr-mb-1w">Faites glisser pour vous déplacer, touchez une zone pour filtrer le fil.</p>
+            <div class="zoom" id="zoom"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
 
 <!-- Paramètres d'affichage (thème clair, sombre ou système), composant officiel du DSFR -->
 <dialog id="fr-theme-modal" class="fr-modal" aria-labelledby="fr-theme-modal-title">
@@ -336,9 +367,31 @@ function construire(ref){
   $("#zone").addEventListener("change",e=>{fZone=e.target.value||null;actualiser()});
   $("#reset").addEventListener("click",()=>{fZone=null;fTheme=null;actualiser()});
 }
-function choisirZone(c){fZone=fZone===c?null:c;actualiser()}
+function choisirZone(c){
+  fZone=fZone===c?null:c; actualiser();
+  if(svg.parentNode.id==="zoom")window.dsfr?.(document.getElementById("modal-carte")).modal.conceal();   // retour au fil filtré
+}
 
+// ---------- carte agrandie : on déplace la même carte dans la fenêtre, puis on la remet ----------
+const modalCarte=document.getElementById("modal-carte"), place=document.createComment("carte");
+let zoom=2.5;
+function appliquerZoom(z){
+  const boite=$("#zoom"), cx=(boite.scrollLeft+boite.clientWidth/2)/boite.scrollWidth, cy=(boite.scrollTop+boite.clientHeight/2)/boite.scrollHeight;
+  zoom=Math.min(6,Math.max(1,z)); svg.style.width=zoom*100+"%";
+  boite.scrollLeft=cx*boite.scrollWidth-boite.clientWidth/2; boite.scrollTop=cy*boite.scrollHeight-boite.clientHeight/2;   // garde le centre
+}
+modalCarte.addEventListener("dsfr.disclose",()=>{
+  svg.before(place); $("#zoom").appendChild(svg);
+  if(derniereSyn)dessinerCarte(derniereSyn);   // les étiquettes, masquées sur téléphone, doivent être remesurées
+  appliquerZoom(zoom);
+});
+modalCarte.addEventListener("dsfr.conceal",()=>{ place.replaceWith(svg); svg.style.width=""; if(derniereSyn)dessinerCarte(derniereSyn) });
+$("#zoom-plus").addEventListener("click",()=>appliquerZoom(zoom*1.5));
+$("#zoom-moins").addEventListener("click",()=>appliquerZoom(zoom/1.5));
+
+let derniereSyn=null;
 function dessinerCarte(syn){
+  derniereSyn=syn;
   const maxN=Math.max(1,...Object.values(syn.zones).map(z=>z.total));
   ZONES.forEach(z=>{
     const {total:n=0,nouveaux:nw=0}=syn.zones[z.code]||{};
