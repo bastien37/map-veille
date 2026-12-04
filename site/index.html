@@ -57,7 +57,12 @@ svg.choix .zone:not(.sel){opacity:.45}
 .resume h3{margin:1rem 0 .25rem}
 .resume ul{margin:0}
 .resume p{margin-bottom:.5rem}
-@media (max-width:575.98px){.tag .t{display:none}}
+/* Sur petit écran, les étiquettes de la carte seraient illisibles : une liste de zones les remplace */
+#zonelist{display:none}
+@media (max-width:767.98px){svg .tag{display:none}#zonelist{display:flex}}
+#zonelist .fr-tag{gap:.5rem}
+#zonelist .nw{color:var(--text-default-warning);font-weight:700}
+#zonelist .fr-tag[aria-pressed="true"] .nw{color:inherit}
 @media (max-width:991.98px){.carte{position:static}}
 @media (prefers-reduced-motion:reduce){.zone path.z{transition:none}}
 </style>
@@ -143,6 +148,7 @@ svg.choix .zone:not(.sel){opacity:.45}
       <div class="carte">
         <h2 class="fr-sr-only" id="titre-carte">Carte des zones</h2>
         <svg id="map" viewBox="0 0 960 480" role="group" aria-label="Carte du monde par zones : activez une zone pour filtrer le fil"></svg>
+        <ul class="fr-tags-group fr-mt-2w" id="zonelist" aria-label="Zones"></ul>
         <div class="legende fr-text--xs fr-mt-1w fr-mb-0">
           <span>Nombre d'informations :</span>
           <span class="echelle" aria-hidden="true"><i style="background:var(--land)"></i><i style="background:var(--heat1)"></i><i style="background:var(--heat2)"></i><i style="background:var(--heat3)"></i><i style="background:var(--heat4)"></i></span>
@@ -315,6 +321,10 @@ function construire(ref){
     const t=el("g",{class:"tag","aria-hidden":"true"},tags);
     z.tag={g:t,rect:el("rect",{rx:4,y:-15,height:22},t),n:el("text",{class:"n",y:2},t),t:el("text",{class:"t",y:1},t),nw:el("text",{class:"nw",y:1},t)};
     $("#zone").add(new Option(z.nom,z.code));
+    const li=document.createElement("li"), b=document.createElement("button");
+    b.type="button"; b.className="fr-tag"; b.dataset.z=z.code; b.setAttribute("aria-pressed","false");
+    b.addEventListener("click",()=>choisirZone(z.code));
+    li.appendChild(b); $("#zonelist").appendChild(li);
   });
   svg.appendChild(tags);
   THEMES.forEach(t=>{
@@ -344,6 +354,10 @@ function dessinerCarte(syn){
     T.rect.setAttribute("width",x+2);
     const [ex,ey]=z.etiquette||[0,0];
     T.g.setAttribute("transform",`translate(${ex-(x+2)/2},${ey})`);
+    const b=$(`#zonelist [data-z="${z.code}"]`);
+    b.innerHTML=`<span>${esc(z.nom)}</span><strong>${n}</strong>${nw?`<span class="nw">● ${nw}</span>`:""}`;
+    b.setAttribute("aria-pressed",fZone===z.code);
+    b.setAttribute("aria-label",g.getAttribute("aria-label"));
   });
   svg.classList.toggle("choix",!!fZone);
   document.querySelectorAll("#themes .fr-tag").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===fTheme));
