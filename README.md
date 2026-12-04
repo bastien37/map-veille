@@ -60,6 +60,7 @@ Un article classé à la main n'est plus jamais modifié par le collecteur, et i
 | Type | Source | Clé | Ce qu'elle apporte |
 |---|---|---|---|
 | `rss` | Le Monde, France 24, RFI, franceinfo | aucune | Actualité internationale des grands médias français |
+| `rss` | BBC News (World), Al Jazeera English, Deutsche Welle (World) | aucune | Points de vue internationaux, en anglais. Le tri reconnaît aussi des mots-clés anglais ; le sport et la culture d'Al Jazeera restent « à trier ». |
 | `gdacs` | [GDACS](https://www.gdacs.org/) (ONU / Commission européenne) | aucune | Alertes orange et rouges : séismes, cyclones, inondations, volcans, sécheresses, feux, tsunamis. Pays fourni par l'API. |
 | `reliefweb` | [ReliefWeb](https://apidoc.reliefweb.int/) (OCHA, ONU) | **appname** | Rapports humanitaires en français, pays fourni par l'API. Désactivé tant que l'appname n'est pas obtenu. |
 

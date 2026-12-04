@@ -217,3 +217,15 @@ def test_gdacs_reponse_vide(monkeypatch):
 def test_reponse_non_json_lisible():
     with pytest.raises(ValueError, match="non JSON"):
         collect.lire_json(b"<html>Erreur</html>")
+
+
+@pytest.mark.parametrize("titre, zone, theme", [
+    ("Russian drone strikes hit Kharkiv overnight", "rus", "def"),
+    ("Taiwan holds talks with Japan on regional security", "asi", "dip"),
+    ("Earthquake shakes northern Chile", "ame", "cli"),
+    ("Sudan: ceasefire collapses in Khartoum", "mena", "def"),
+])
+def test_tri_des_titres_en_anglais(titre, zone, theme):
+    ref = collect.referentiels()
+    a = collect.trier(collect.article(titre, "https://ex.org/1", None, "BBC"), ref)
+    assert (a["zone"], a["theme"]) == (zone, theme)

@@ -35,9 +35,10 @@ THEMES = {
     "cli": "Climat et catastrophes naturelles",
 }
 
-VERSION_SCHEMA = 7   # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
+VERSION_SCHEMA = 8   # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
                      # v6 : comptes utilisateurs (utilisateurs, adresses_autorisees, sessions, jetons, visites) ;
-                     # v7 : syntheses_hebdo, préférences d'e-mail, pays et propositions de tri par Albert
+                     # v7 : syntheses_hebdo, préférences d'e-mail, pays et propositions de tri par Albert ;
+                     # v8 : sources internationales en anglais (SOURCES_V8)
 
 TYPES_SOURCES = {
     "rss": "Flux RSS / Atom",
@@ -62,6 +63,17 @@ SOURCES_INITIALES = [
      "parametres": {"theme_defaut": "dip"}, "fichier_test": "tests/reliefweb.json",
      "notes": "Nécessite un appname approuvé par ReliefWeb, dans la variable d'environnement RELIEFWEB_APPNAME."},
 ]
+# v8 : médias internationaux en anglais, ajoutés une seule fois aux bases existantes
+SOURCES_V8 = [
+    {"nom": "BBC News (World)", "type": "rss", "url": "https://feeds.bbci.co.uk/news/world/rss.xml", "actif": True,
+     "notes": "En anglais. Flux officiel « World »."},
+    {"nom": "Al Jazeera English", "type": "rss", "url": "https://www.aljazeera.com/xml/rss/all.xml", "actif": True,
+     "notes": "En anglais. Flux unique (pas de flux par rubrique) : le sport et la culture restent « à trier »."},
+    {"nom": "Deutsche Welle (World)", "type": "rss", "url": "https://rss.dw.com/rdf/rss-en-world", "actif": True,
+     "notes": "En anglais. Flux « World » de la DW."},
+]
+SOURCES_INITIALES = SOURCES_INITIALES + SOURCES_V8
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS zones (
     code  TEXT PRIMARY KEY,
@@ -213,6 +225,7 @@ def ouvrir(chemin=BASE, multi_thread: bool = False) -> sqlite3.Connection:
     cx.execute("BEGIN IMMEDIATE")             # prend le verrou d'écriture d'un coup, puis attend s'il est pris
     try:
         if not a_jour(cx):                    # un autre programme a pu migrer pendant l'attente
+            version_avant = cx.execute("PRAGMA user_version").fetchone()[0]
             for instruction in _instructions(SCHEMA):
                 cx.execute(instruction)
             colonnes = {r["name"] for r in cx.execute("PRAGMA table_info(articles)")}
@@ -229,6 +242,10 @@ def ouvrir(chemin=BASE, multi_thread: bool = False) -> sqlite3.Connection:
             if not cx.execute("SELECT 1 FROM sources LIMIT 1").fetchone():   # migration vers v3
                 for s in SOURCES_INITIALES:
                     _inserer_source(cx, s)
+            elif version_avant < 8:   # une seule fois : une source supprimée ensuite par un admin ne revient pas
+                for s in SOURCES_V8:
+                    if not cx.execute("SELECT 1 FROM sources WHERE nom = ?", (s["nom"],)).fetchone():
+                        _inserer_source(cx, s)
             cx.executemany("INSERT OR REPLACE INTO zones VALUES (?, ?)", ZONES.items())
             cx.executemany("INSERT OR REPLACE INTO themes VALUES (?, ?)", THEMES.items())
             cx.execute(f"PRAGMA user_version = {VERSION_SCHEMA}")
