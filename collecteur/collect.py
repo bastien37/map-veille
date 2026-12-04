@@ -333,7 +333,7 @@ def main(argv=None):
 
     publies = cx.execute("SELECT COUNT(*) FROM fil WHERE date_pub >= ?",
                          ((MAINTENANT - base.DUREE_FIL).isoformat(),)).fetchone()[0]
-    # 5. Synthèse IA du jour et de la veille (facultative : seulement si la clé Albert est définie)
+    # 5. Synthèse IA des nouveaux articles (facultative : seulement si la clé Albert est définie)
     if os.environ.get("ALBERT_API_KEY") and not args.hors_ligne:
         try:
             for jour, n in synthese.generer(cx, MAINTENANT):

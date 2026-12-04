@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS sources (
     maj          TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS syntheses (
-    jour         TEXT PRIMARY KEY,               -- AAAA-MM-JJ (jour UTC de publication des articles)
+    jour         TEXT PRIMARY KEY,               -- AAAA-MM-JJ (jour UTC de la synthèse des nouveaux articles)
     texte        TEXT NOT NULL,                  -- synthèse rédigée par l'API Albert
     modele       TEXT NOT NULL,
     nb_articles  INTEGER NOT NULL,               -- articles du fil ce jour-là au moment de la synthèse
