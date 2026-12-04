@@ -42,6 +42,14 @@
 .zone.sel path.z,.zone:focus-visible path.z{stroke:var(--border-action-high-blue-france);stroke-width:2}
 .zone:focus-visible path.z{stroke:#0a76f6;stroke-width:3}
 svg.choix .zone:not(.sel){opacity:.45}
+/* Mode « Pays » */
+svg.mode-pays .zone,svg.mode-pays .tag{display:none}
+svg:not(.mode-pays) .pays-g{display:none}
+.pays{fill:var(--land);stroke:var(--background-default-grey);stroke-width:.4}
+.pays[data-h="1"]{fill:var(--heat1)}.pays[data-h="2"]{fill:var(--heat2)}.pays[data-h="3"]{fill:var(--heat3)}.pays[data-h="4"]{fill:var(--heat4)}
+.pays[tabindex]{cursor:pointer;outline:none}.pays[tabindex]:hover{filter:brightness(1.08)}
+.pays.sel{stroke:var(--border-action-high-blue-france);stroke-width:1.5}.pays:focus-visible{stroke:#0a76f6;stroke-width:2}
+svg.choix-pays .pays:not(.sel){opacity:.45}
 .tag{pointer-events:none}
 .tag rect{fill:var(--background-default-grey);stroke:var(--border-default-grey)}
 .tag text{font-family:Marianne,arial,sans-serif;fill:var(--text-title-grey)}
@@ -62,17 +70,17 @@ svg.choix .zone:not(.sel){opacity:.45}
 .resume ul{margin:0}
 .resume p{margin-bottom:.5rem}
 /* Sur petit écran, les étiquettes de la carte seraient illisibles : une liste de zones les remplace */
-#zonelist{display:none}
-@media (max-width:767.98px){svg .tag{display:none}#zonelist{display:flex}}
+#zonelist,#payslist{display:none}
+@media (max-width:767.98px){svg .tag{display:none}#zonelist{display:flex}#payslist:not([hidden]){display:flex}.mode-pays-actif #zonelist{display:none}}
 /* Carte agrandie (fenêtre plein écran) : zoom par boutons, déplacement au doigt */
 #agrandir{display:none}
 @media (max-width:991.98px){#agrandir{display:inline-flex}}
 .zoom{overflow:auto;max-height:70vh;border:1px solid var(--border-default-grey);border-radius:.25rem;-webkit-overflow-scrolling:touch}
 .zoom svg{max-width:none}
 #zoom svg .tag{display:inline}
-#zonelist .fr-tag{gap:.5rem}
-#zonelist .nw{color:var(--text-default-warning);font-weight:700}
-#zonelist .fr-tag[aria-pressed="true"] .nw{color:inherit}
+#zonelist .fr-tag,#payslist .fr-tag{gap:.5rem}
+#zonelist .nw,#payslist .nw{color:var(--text-default-warning);font-weight:700}
+#zonelist .fr-tag[aria-pressed="true"] .nw,#payslist .fr-tag[aria-pressed="true"] .nw{color:inherit}
 @media (max-width:991.98px){.carte{position:static}}
 @media (prefers-reduced-motion:reduce){.zone path.z{transition:none}}
 </style>
@@ -176,10 +184,19 @@ svg.choix .zone:not(.sel){opacity:.45}
   <div class="fr-grid-row fr-grid-row--gutters">
     <section class="fr-col-12 fr-col-lg-7" aria-labelledby="titre-carte">
       <div class="carte">
-        <h2 class="fr-sr-only" id="titre-carte">Carte des zones</h2>
+        <h2 class="fr-sr-only" id="titre-carte">Carte</h2>
+        <fieldset class="fr-segmented fr-segmented--sm fr-segmented--no-legend fr-mb-1w" id="mode-carte">
+          <legend class="fr-segmented__legend">Afficher la carte par</legend>
+          <div class="fr-segmented__elements">
+            <div class="fr-segmented__element"><input value="zones" checked type="radio" id="m-zones" name="mode-carte"><label class="fr-label" for="m-zones">Zones</label></div>
+            <div class="fr-segmented__element"><input value="pays" type="radio" id="m-pays" name="mode-carte"><label class="fr-label" for="m-pays">Pays</label></div>
+          </div>
+        </fieldset>
         <svg id="map" viewBox="0 0 960 480" role="group" aria-label="Carte du monde par zones : activez une zone pour filtrer le fil"></svg>
         <button class="fr-btn fr-btn--secondary fr-btn--sm fr-mt-1w" id="agrandir" type="button" aria-controls="modal-carte" data-fr-opened="false">Agrandir la carte</button>
         <ul class="fr-tags-group fr-mt-2w" id="zonelist" aria-label="Zones"></ul>
+        <ul class="fr-tags-group fr-mt-2w" id="payslist" aria-label="Pays les plus cités" hidden></ul>
+        <p class="fr-text--xs fr-mt-1w fr-mb-0" id="note-pays" hidden></p>
         <div class="legende fr-text--xs fr-mt-1w fr-mb-0">
           <span>Nombre d'informations :</span>
           <span class="echelle" aria-hidden="true"><i style="background:var(--land)"></i><i style="background:var(--heat1)"></i><i style="background:var(--heat2)"></i><i style="background:var(--heat3)"></i><i style="background:var(--heat4)"></i></span>
@@ -397,8 +414,10 @@ svg.choix .zone:not(.sel){opacity:.45}
 // Aucune donnée dans ce fichier : zones, thèmes, tracé de la carte, actualités et synthèses viennent de l'API.
 const API="api";   // même serveur que la page (voir serveur/app.py)
 const PAS=30;
-let ZONES=[], THEMES=[], fZone=null, fTheme=null, fQ="", fJours=30, requete=0, affiches=0, totalFil=0;
-const filtres=()=>({theme:fTheme,q:fQ,jours:fJours});
+let ZONES=[], THEMES=[], fZone=null, fTheme=null, fQ="", fJours=30, fPays=null, requete=0, affiches=0, totalFil=0;
+let modeCarte="zones", PAYS_GEO=null;
+const filtres=()=>({theme:fTheme,q:fQ,jours:fJours,pays:fPays});
+const pNom=c=>PAYS_GEO?.[c]?.nom||c;
 const $=s=>document.querySelector(s);
 const fmtH=d=>new Date(d).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 const fmtJ=j=>new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
@@ -471,11 +490,50 @@ function construire(ref){
     li.appendChild(b); $("#themes").appendChild(li);
   });
   $("#zone").addEventListener("change",e=>{fZone=e.target.value||null;actualiser()});
-  $("#reset").addEventListener("click",()=>{fZone=null;fTheme=null;fQ="";$("#q").value="";fJours=30;$("#p30").checked=true;actualiser()});
+  $("#reset").addEventListener("click",()=>{fZone=null;fTheme=null;fPays=null;fQ="";$("#q").value="";fJours=30;$("#p30").checked=true;actualiser()});
+  $("#mode-carte").addEventListener("change",async e=>{
+    modeCarte=e.target.value;
+    if(modeCarte==="pays"&&!PAYS_GEO){try{await chargerPays()}catch(err){modeCarte="zones";$("#m-zones").checked=true}}
+    if(modeCarte==="zones")fPays=null;
+    actualiser();
+  });
   $("#recherche").addEventListener("submit",e=>{e.preventDefault();fQ=$("#q").value.trim();actualiser()});
   $("#q").addEventListener("search",()=>{if(!$("#q").value&&fQ){fQ="";actualiser()}});   // croix d'effacement
   $("#periode").addEventListener("change",e=>{fJours=+e.target.value;actualiser()});
 }
+// ---------- carte par pays (tracés chargés au premier passage en mode « Pays ») ----------
+const gPays=el("g",{class:"pays-g"});
+async function chargerPays(){
+  PAYS_GEO=(await api("carte-pays")).pays;
+  for(const [iso,p] of Object.entries(PAYS_GEO)){
+    const c=el("path",{class:"pays",d:p.d,"data-p":iso},gPays);
+    el("title",{},c).textContent=p.nom;
+    c.addEventListener("click",()=>{if(c.hasAttribute("tabindex"))choisirPays(iso)});
+    c.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choisirPays(iso)}});
+  }
+  svg.insertBefore(gPays,svg.firstChild);
+}
+function choisirPays(iso){fPays=fPays===iso?null:iso;fZone=null;actualiser()}
+function dessinerPays(r){
+  const comptes=Object.values(r.pays).map(x=>x.total), lmax=Math.log(1+Math.max(1,...comptes));
+  gPays.querySelectorAll(".pays").forEach(c=>{
+    const iso=c.dataset.p, {total:n=0,nouveaux:nw=0}=r.pays[iso]||{};
+    c.dataset.h=n?Math.max(1,Math.ceil(4*Math.log(1+n)/lmax)):0;   // échelle logarithmique : quelques pays concentrent l'actualité
+    c.classList.toggle("sel",fPays===iso);
+    if(n){c.setAttribute("tabindex","0");c.setAttribute("role","button");c.setAttribute("aria-pressed",fPays===iso);
+      c.setAttribute("aria-label",`${pNom(iso)} : ${n} information${n>1?"s":""}, dont ${nw} nouvelle${nw>1?"s":""}`)}
+    else{c.removeAttribute("tabindex");c.removeAttribute("role");c.removeAttribute("aria-pressed");c.removeAttribute("aria-label")}
+    c.querySelector("title").textContent=`${pNom(iso)} : ${n} information${n>1?"s":""}`;
+  });
+  svg.classList.toggle("choix-pays",!!fPays);
+  const top=Object.entries(r.pays).sort((a,b)=>b[1].total-a[1].total).slice(0,12);
+  $("#payslist").innerHTML=top.map(([iso,x])=>`<li><button type="button" class="fr-tag" data-pays="${iso}" aria-pressed="${fPays===iso}">
+    <span>${esc(pNom(iso))}</span><strong>${x.total}</strong>${x.nouveaux?`<span class="nw">● ${x.nouveaux}</span>`:""}</button></li>`).join("");
+  $("#payslist").querySelectorAll("[data-pays]").forEach(b=>b.onclick=()=>choisirPays(b.dataset.pays));
+  const part=r.total?Math.round(100*(r.total-r.sans_pays)/r.total):0;
+  $("#note-pays").textContent=`Pays connu pour ${part} % des informations (indiqué par GDACS, ReliefWeb ou Albert).`;
+}
+
 function choisirZone(c){
   fZone=fZone===c?null:c; actualiser();
   if(svg.parentNode.id==="zoom")window.dsfr?.(document.getElementById("modal-carte")).modal.conceal();   // retour au fil filtré
@@ -524,7 +582,7 @@ function dessinerCarte(syn){
   svg.classList.toggle("choix",!!fZone);
   document.querySelectorAll("#themes .fr-tag").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===fTheme));
   $("#zone").value=fZone||"";
-  $("#reset").hidden=!fZone&&!fTheme&&!fQ&&fJours===30;
+  $("#reset").hidden=!fZone&&!fTheme&&!fPays&&!fQ&&fJours===30;
   $("#maj").textContent=syn.mise_a_jour?fmtH(syn.mise_a_jour):"aucune collecte";
   $("#srcs").textContent=syn.sources.join(", ")||"aucune";
 }
@@ -544,7 +602,7 @@ function boutonPlus(){
 
 function dessinerFil(res){
   totalFil=res.total; affiches=res.articles.length;
-  $("#ftitle").textContent=(fZone?zNom(fZone):"Toutes les zones")+(fTheme?" · "+tNom(fTheme):"")+(fQ?` · « ${fQ} »`:"");
+  $("#ftitle").textContent=(fPays?pNom(fPays):fZone?zNom(fZone):"Toutes les zones")+(fTheme?" · "+tNom(fTheme):"")+(fQ?` · « ${fQ} »`:"");
   $("#fcount").textContent=`${res.total} information${res.total>1?"s":""} · ${res.nouveaux} nouvelle${res.nouveaux>1?"s":""}`;
   $("#list").innerHTML=res.articles.length?res.articles.map(ligne).join("")
     :`<li><p class="fr-mb-0">Aucune information pour ce filtre${fQ?` contenant « ${esc(fQ)} »`:""} sur ${fJours===1?"les dernières 24 h":`les ${fJours} derniers jours`}.</p></li>`;
@@ -572,9 +630,14 @@ async function actualiser(){
   const n=++requete;
   $("#list").setAttribute("aria-busy","true");
   try{
-    const [syn,res]=await Promise.all([api("synthese",filtres()),api("articles",{zone:fZone,...filtres(),limite:PAS})]);
+    const pays=modeCarte==="pays"?api("pays",{...filtres(),pays:undefined}):null;   // tous les pays, même si l'un est choisi
+    const [syn,res,rp]=await Promise.all([api("synthese",filtres()),api("articles",{zone:fZone,...filtres(),limite:PAS}),pays]);
     if(n!==requete)return;          // une requête plus récente a été lancée entre-temps
     dessinerCarte(syn); dessinerFil(res); afficherResume();
+    svg.classList.toggle("mode-pays",modeCarte==="pays"); document.body.classList.toggle("mode-pays-actif",modeCarte==="pays");
+    $("#payslist").hidden=$("#note-pays").hidden=modeCarte!=="pays";
+    svg.setAttribute("aria-label",modeCarte==="pays"?"Carte du monde par pays : activez un pays pour filtrer le fil":"Carte du monde par zones : activez une zone pour filtrer le fil");
+    if(rp)dessinerPays(rp);
   }catch(e){ if(n===requete)erreur(e) }
   finally{ $("#list").removeAttribute("aria-busy") }
 }

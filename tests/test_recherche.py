@@ -46,3 +46,16 @@ def test_periode(client):
     assert client.get("/api/articles", params={"jours": 7}).json()["total"] == 2
     assert client.get("/api/articles", params={"jours": 30}).json()["total"] == 3
     assert client.get("/api/articles", params={"q": "x" * 101}).status_code == 422
+
+
+def test_pays(client):
+    cx = base.ouvrir(serveur.BASE)
+    cx.execute("UPDATE articles SET pays = 'TWN' WHERE titre LIKE '%Taïwan%'")
+    cx.commit()
+    cx.close()
+    r = client.get("/api/pays").json()
+    assert r["pays"] == {"TWN": {"total": 2, "nouveaux": 1}} and r["total"] == 3 and r["sans_pays"] == 1
+    assert client.get("/api/articles", params={"pays": "TWN"}).json()["total"] == 2
+    assert client.get("/api/articles", params={"pays": "twn"}).status_code == 422
+    carte = client.get("/api/carte-pays").json()["pays"]
+    assert carte["FRA"]["nom"] == "France" and carte["TWN"]["d"].startswith("M") and len(carte) > 150

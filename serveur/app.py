@@ -34,6 +34,7 @@ BASE = Path(os.environ.get("MAP_BASE", base.BASE))
 from serveur import comptes  # noqa: E402  (après BASE : comptes lit app.BASE)
 from serveur.comptes import utilisateur  # noqa: E402
 CARTE = RACINE / "donnees" / "carte.json"
+CARTE_PAYS = RACINE / "donnees" / "pays_carte.json"   # généré par outils/generer_pays_carte.mjs
 SITE = RACINE / "site"
 
 app = FastAPI(
@@ -70,10 +71,13 @@ def verifier(zone: Optional[str], theme: Optional[str]):
         raise HTTPException(422, f"Thème inconnu : {theme}. Codes valides : {', '.join(base.THEMES)}")
 
 
-def filtre_sql(zone, theme, jours, q=None):
-    """Clause WHERE commune : période (D05), zone, thème et recherche dans les titres."""
+def filtre_sql(zone, theme, jours, q=None, pays=None):
+    """Clause WHERE commune : période (D05), zone, thème, pays et recherche dans les titres."""
     depuis = (maintenant() - timedelta(days=jours)).isoformat()
     clauses, params = ["date_pub >= ?"], [depuis]
+    if pays:
+        clauses.append("pays = ?")
+        params.append(pays)
     for mot in (collect.normaliser(q).split() if q else []):   # sans accents ni majuscules ; tous les mots
         clauses.append("titre_norm LIKE ?")
         params.append(f"%{mot}%")
@@ -105,9 +109,10 @@ def referentiel(cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisate
 @app.get("/api/synthese", summary="Nombre d'articles et de nouveautés par zone (coloration de la carte)")
 def synthese(theme: Optional[str] = None, jours: int = Query(30, ge=1, le=365),
              q: Optional[str] = Query(None, max_length=100),
+             pays: Optional[str] = Query(None, pattern="^[A-Z]{3}$"),
              cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisateur)):
     verifier(None, theme)
-    where, params = filtre_sql(None, theme, jours, q)
+    where, params = filtre_sql(None, theme, jours, q, pays)
     seuil_nouveau = (maintenant() - base.DUREE_NOUVEAU).isoformat()
     lignes = cx.execute(
         f"""SELECT zone, COUNT(*) AS total, SUM(ajout >= ?) AS nouveaux
@@ -132,9 +137,10 @@ def articles(zone: Optional[str] = None, theme: Optional[str] = None,
              jours: int = Query(30, ge=1, le=365),
              limite: int = Query(150, ge=1, le=500), decalage: int = Query(0, ge=0),
              q: Optional[str] = Query(None, max_length=100),
+             pays: Optional[str] = Query(None, pattern="^[A-Z]{3}$"),
              cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisateur)):
     verifier(zone, theme)
-    where, params = filtre_sql(zone, theme, jours, q)
+    where, params = filtre_sql(zone, theme, jours, q, pays)
     seuil_nouveau = (maintenant() - base.DUREE_NOUVEAU).isoformat()
     total, nouveaux = cx.execute(f"SELECT COUNT(*), COALESCE(SUM(ajout >= ?), 0) FROM fil WHERE {where}",
                                  [seuil_nouveau, *params]).fetchone()
@@ -144,6 +150,26 @@ def articles(zone: Optional[str] = None, theme: Optional[str] = None,
         [seuil_nouveau, *params, limite, decalage]).fetchall()
     return {"total": total, "nouveaux": nouveaux, "decalage": decalage,
             "articles": [dict(r, nouveau=bool(r["nouveau"])) for r in lignes]}
+
+
+@app.get("/api/carte-pays", summary="Tracé SVG des pays (même repère que les zones)")
+def carte_pays(_=Depends(utilisateur)):
+    return FileResponse(CARTE_PAYS, media_type="application/json",
+                        headers={"Cache-Control": "private, max-age=86400"})   # fichier fixe : gardé un jour
+
+
+@app.get("/api/pays", summary="Nombre d'articles et de nouveautés par pays (carte par pays)")
+def par_pays(zone: Optional[str] = None, theme: Optional[str] = None, jours: int = Query(30, ge=1, le=365),
+             q: Optional[str] = Query(None, max_length=100),
+             cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisateur)):
+    verifier(zone, theme)
+    where, params = filtre_sql(zone, theme, jours, q)
+    seuil_nouveau = (maintenant() - base.DUREE_NOUVEAU).isoformat()
+    lignes = cx.execute(f"""SELECT pays, COUNT(*) AS total, SUM(ajout >= ?) AS nouveaux FROM fil
+                            WHERE {where} AND pays IS NOT NULL GROUP BY pays""", [seuil_nouveau, *params]).fetchall()
+    total, sans = cx.execute(f"SELECT COUNT(*), SUM(pays IS NULL) FROM fil WHERE {where}", params).fetchone()
+    return {"pays": {r["pays"]: {"total": r["total"], "nouveaux": r["nouveaux"] or 0} for r in lignes},
+            "total": total, "sans_pays": sans or 0}
 
 
 @app.get("/api/resume", summary="Synthèse IA d'un jour ou d'une semaine (rédigée par l'API Albert)")

@@ -110,6 +110,19 @@ Après chaque collecte (si `ALBERT_API_KEY` est définie), `collecteur/tri_ia.py
 - GDACS et ReliefWeb donnent eux-mêmes le pays : il est repris tel quel.
 - À la main : `uv run collecteur/tri_ia.py`.
 
+## Carte par pays
+
+Au-dessus de la carte, « Zones | Pays » change l'affichage. En mode Pays, chaque pays est coloré selon son nombre d'informations (échelle logarithmique) ; un clic filtre le fil sur ce pays. Le pays d'un article vient de GDACS, de ReliefWeb ou du tri par Albert : sans clé Albert, seuls les articles de ces deux API sont situés (la part d'articles situés est indiquée sous la carte).
+
+Les tracés (`donnees/pays_carte.json`) viennent de Natural Earth au 1:110 M (paquet `world-atlas`, domaine public), dans la même projection que `carte.json`. Pour les régénérer : voir l'en-tête de `outils/generer_pays_carte.mjs`.
+
+| Route | Paramètres | Réponse |
+|---|---|---|
+| `GET /api/pays` | `zone`, `theme`, `jours`, `q` | Articles et nouveautés par pays (code ISO à 3 lettres) |
+| `GET /api/carte-pays` | – | Tracé SVG et nom français de chaque pays |
+
+`/api/articles` et `/api/synthese` acceptent aussi `pays` (ex. `UKR`) et `q` (recherche dans les titres).
+
 ## Design
 
 Le site public utilise le [Système de design de l'État](https://www.systeme-de-design.gouv.fr/) (DSFR v1.15.4), servi localement depuis `site/dsfr/` (seuls les fichiers utilisés : CSS, JS, police Marianne, icônes). Thèmes clair et sombre via « Paramètres d'affichage ». Mise en page : filtres en haut, carte à gauche, onglets « Fil d'actualité » et « Synthèse du jour » à droite ; tout s'empile sur téléphone.
