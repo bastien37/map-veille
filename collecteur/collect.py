@@ -38,6 +38,7 @@ import feedparser
 
 import base   # stockage SQLite (collecteur/base.py)
 import synthese   # synthèse quotidienne par l'API Albert (collecteur/synthese.py)
+import tri_ia   # zone, thème et pays proposés par Albert (collecteur/tri_ia.py)
 
 RACINE = Path(__file__).resolve().parent.parent
 REGLES = RACINE / "collecteur" / "regles.json"
@@ -162,10 +163,10 @@ def charger(source: dict, hors_ligne: bool, url: str = None, donnees: dict = Non
     return http(url, donnees)
 
 
-def article(titre, lien, date, source, resume="", zone=None, theme=None, indice_theme=None):
+def article(titre, lien, date, source, resume="", zone=None, theme=None, indice_theme=None, pays=None):
     return {"titre": nettoyer_html(titre), "lien": (lien or "").split("#")[0].strip(),
             "date": date, "source": source, "resume": nettoyer_html(resume),
-            "zone": zone, "theme": theme, "indice_theme": indice_theme}
+            "zone": zone, "theme": theme, "indice_theme": indice_theme, "pays": pays or None}
 
 
 # ======================================================================
@@ -219,7 +220,7 @@ def source_gdacs(s, hors_ligne, pays_zone, noms_fr):
         lien = (p.get("url") or {}).get("report") or \
             f"https://www.gdacs.org/report.aspx?eventtype={typ}&eventid={p.get('eventid')}"
         sortie.append(article(titre, lien, lire_date(p.get("fromdate")), s["nom"], sev or "",
-                              zone=zone, theme="cli"))
+                              zone=zone, theme="cli", pays=codes[0] if codes else None))
     return sortie
 
 
@@ -243,7 +244,7 @@ def source_reliefweb(s, hors_ligne, pays_zone):
         sortie.append(article(f.get("title"), f.get("url_alias") or r.get("href"),
                               lire_date((f.get("date") or {}).get("created")),
                               f"ReliefWeb{' – ' + org if org else ''}",
-                              zone=pays_zone.get(iso),
+                              zone=pays_zone.get(iso), pays=iso,
                               # thème : par mots-clés ; sinon catastrophe -> cli, sinon theme_defaut
                               indice_theme="cli" if catastrophe else s.get("theme_defaut", "dip")))
     return sortie
@@ -334,8 +335,13 @@ def main(argv=None):
 
     publies = cx.execute("SELECT COUNT(*) FROM fil WHERE date_pub >= ?",
                          ((MAINTENANT - base.DUREE_FIL).isoformat(),)).fetchone()[0]
-    # 5. Synthèse IA des nouveaux articles (facultative : seulement si la clé Albert est définie)
+    # 5. Albert : pays des nouveaux articles, propositions pour les articles à trier, puis synthèses
     if os.environ.get("ALBERT_API_KEY") and not args.hors_ligne:
+        try:
+            n_pays, n_prop = tri_ia.analyser(cx, MAINTENANT)
+            print(f"Tri Albert : {n_pays} articles situés par pays, {n_prop} propositions de classement à valider.")
+        except Exception as e:   # sans tri par l'IA, la collecte et la synthèse continuent
+            print(f"[erreur] Tri Albert : {e}")
         try:
             for jour, n in synthese.generer(cx, MAINTENANT):
                 print(f"Synthèse Albert du {jour} : {n} articles résumés.")

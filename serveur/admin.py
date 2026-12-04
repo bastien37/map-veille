@@ -70,6 +70,7 @@ def tableau(_=Depends(administrateur), cx=Depends(connexion_ecriture)):
 @routeur.get("/api/admin/articles", tags=["administration"], summary="Liste des articles avec filtres")
 def articles(statut: str = Query("tous", pattern="^(tous|a_trier|publies|masques|manuels)$"),
              q: Optional[str] = None, zone: Optional[str] = None, theme: Optional[str] = None,
+             ia: Optional[str] = Query(None, pattern="^(propose|hors_sujet)$"),
              limite: int = Query(50, ge=1, le=200), decalage: int = Query(0, ge=0),
              _=Depends(administrateur), cx=Depends(connexion_ecriture)):
     clauses, params = [], []
@@ -88,10 +89,14 @@ def articles(statut: str = Query("tous", pattern="^(tous|a_trier|publies|masques
                 raise HTTPException(422, f"Code inconnu : {valeur}")
             clauses.append(f"{champ} = ?")
             params.append(valeur)
+    if ia == "propose":
+        clauses.append("ia_zone IS NOT NULL AND ia_zone != 'hors_sujet'")
+    elif ia == "hors_sujet":
+        clauses.append("ia_zone = 'hors_sujet'")
     where = " AND ".join(clauses)
     total = cx.execute(f"SELECT COUNT(*) FROM articles WHERE {where}", params).fetchone()[0]
     lignes = cx.execute(
-        f"""SELECT id, titre, source, date_pub AS date, zone, theme, lien, manuel, masque, ajout
+        f"""SELECT id, titre, source, date_pub AS date, zone, theme, lien, manuel, masque, ajout, ia_zone, ia_theme, pays
             FROM articles WHERE {where} ORDER BY date_pub DESC LIMIT ? OFFSET ?""",
         [*params, limite, decalage]).fetchall()
     return {"total": total, "articles": [dict(r, manuel=bool(r["manuel"]), masque=bool(r["masque"]))
@@ -120,9 +125,34 @@ def modifier(article_id: int, m: Modification, _=Depends(administrateur),
             raise HTTPException(422, str(e))
     if m.masque is not None:
         base.masquer(cx, article_id, m.masque, maintenant)
-    r = cx.execute("SELECT id, titre, source, date_pub AS date, zone, theme, lien, manuel, masque, ajout "
+    r = cx.execute("SELECT id, titre, source, date_pub AS date, zone, theme, lien, manuel, masque, ajout, ia_zone, ia_theme, pays "
                    "FROM articles WHERE id = ?", (article_id,)).fetchone()
     return dict(r, manuel=bool(r["manuel"]), masque=bool(r["masque"]))
+
+
+@routeur.post("/api/admin/articles/valider-ia", tags=["administration"],
+              summary="Classer tous les articles à trier selon la proposition d'Albert")
+def valider_ia(_=Depends(administrateur), cx=Depends(connexion_ecriture)):
+    maintenant, n = base.maintenant_utc(), 0
+    for r in cx.execute("SELECT id, zone, theme, ia_zone, ia_theme FROM a_trier WHERE ia_zone IS NOT NULL").fetchall():
+        # même règle que l'écran : proposition d'Albert, sinon ce qu'ont trouvé les mots-clés
+        zone = r["ia_zone"] if r["ia_zone"] in base.ZONES else r["zone"]
+        theme = r["ia_theme"] if r["ia_theme"] in base.THEMES else r["theme"]
+        if zone and theme:
+            base.classer_a_la_main(cx, r["id"], zone, theme, maintenant)
+            n += 1
+    return {"classes": n}
+
+
+@routeur.post("/api/admin/articles/masquer-hors-sujet", tags=["administration"],
+              summary="Masquer les articles à trier qu'Albert juge hors du champ de MAP")
+def masquer_hors_sujet(_=Depends(administrateur), cx=Depends(connexion_ecriture)):
+    import tri_ia
+    maintenant, ids = base.maintenant_utc(), [r[0] for r in cx.execute(
+        "SELECT id FROM a_trier WHERE ia_zone = ?", (tri_ia.HORS_SUJET,))]
+    for i in ids:
+        base.masquer(cx, i, True, maintenant)
+    return {"masques": len(ids)}
 
 
 # ---------------------------------------------------------------------------

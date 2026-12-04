@@ -343,10 +343,10 @@ def enregistrer(cx, a: dict, titre_norm: str, maintenant: datetime, collecte_id:
 
     cx.execute(
         """INSERT INTO articles (lien, titre, titre_norm, source, date_pub, zone, theme,
-                                 ajout, maj, collecte_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                 ajout, maj, collecte_id, pays)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (a["lien"], a["titre"], titre_norm, a["source"], (a["date"] or maintenant).isoformat(),
-         a["zone"], a["theme"], maintenant.isoformat(), maintenant.isoformat(), collecte_id))
+         a["zone"], a["theme"], maintenant.isoformat(), maintenant.isoformat(), collecte_id, a.get("pays")))
     return "nouveau"
 
 

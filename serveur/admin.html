@@ -170,6 +170,11 @@ form.fiche textarea{min-height:56px;resize:vertical}
       <div>
         <h2>Articles à trier</h2>
         <p class="muted" style="margin:4px 0 0;font-size:.88rem">Le tri automatique n'a pas trouvé leur zone ou leur thème : ils ne sont pas publiés. Classez-les, ou masquez ceux qui sont hors sujet (actualité française, culture…). Un article classé ici n'est plus jamais modifié par le collecteur.</p>
+        <p class="muted" style="margin:4px 0 0;font-size:.88rem">Si Albert a fait une proposition, elle est déjà sélectionnée : vérifiez-la puis cliquez sur « Classer », ou validez-les toutes d'un coup.</p>
+      </div>
+      <div class="filtres" id="actions-ia" hidden>
+        <button class="btn primaire" id="valider-ia" type="button"></button>
+        <button class="btn danger" id="masquer-hs" type="button"></button>
       </div>
       <ul class="articles" id="l-trier"></ul>
       <div id="plus-trier"></div>
@@ -329,7 +334,12 @@ const select=(o,val,cls)=>`<select class="${cls}" aria-label="${cls==="z"?"Zone"
   Object.entries(o).map(([k,v])=>`<option value="${k}"${k===val?" selected":""}>${esc(v)}</option>`).join("")+`</select>`;
 
 function ligne(a){
-  const pastilles=[a.masque?'<span class="pastille p-masque">masqué</span>':"",a.manuel?'<span class="pastille p-manuel">classé à la main</span>':"",
+  const aTrier=(!a.zone||!a.theme)&&!a.masque, horsSujet=a.ia_zone==="hors_sujet";
+  if(aTrier&&!horsSujet&&a.ia_zone)   // préremplit les listes : proposition d'Albert, sinon ce qu'ont trouvé les mots-clés
+    a={...a,zone:ZONES[a.ia_zone]?a.ia_zone:a.zone,theme:THEMES[a.ia_theme]?a.ia_theme:a.theme,propose:true};
+  const pastilles=[aTrier&&a.propose?'<span class="pastille p-manuel">proposé par Albert</span>':"",
+    aTrier&&horsSujet?'<span class="pastille p-masque">hors sujet selon Albert</span>':"",
+    a.pays?`<span class="pastille p-type">${esc(a.pays)}</span>`:"",a.masque?'<span class="pastille p-masque">masqué</span>':"",a.manuel?'<span class="pastille p-manuel">classé à la main</span>':"",
     (!a.zone||!a.theme)&&!a.masque?'<span class="pastille p-trier">à trier</span>':""].join("");
   return `<li data-id="${a.id}" class="${a.masque?"masque":""}">
     <div style="min-width:0">
@@ -355,7 +365,7 @@ async function chargerListe(nom,depart){
     const html=d.articles.map(ligne).join("");
     if(depart)ul.innerHTML=html||`<li class="vide">${nom==="trier"?"Rien à trier : le tri automatique a tout classé.":"Aucun article ne correspond à ces filtres."}</li>`;
     else ul.insertAdjacentHTML("beforeend",html);
-    if(nom==="trier")$("#c-trier").textContent=d.total||"";
+    if(nom==="trier"){$("#c-trier").textContent=d.total||""; if(depart)majActionsIA()}
     else $("#n-articles").textContent=`${d.total} article${d.total>1?"s":""}`;
     const reste=L.total-L.decalage;
     $("#plus-"+nom).innerHTML=reste>0?`<button class="btn" data-plus="${nom}">Afficher ${Math.min(PAS,reste)} de plus (${reste} restants)</button>`:"";
@@ -384,6 +394,25 @@ document.addEventListener("click",async e=>{
       :action==="masquer"?`Article n° ${id} masqué : il n'apparaît plus sur le site.`:`Article n° ${id} de nouveau affiché.`);
   }catch(err){e.target.disabled=false;toast(err.message,true)}
 });
+
+// ---------- propositions d'Albert (onglet À trier) ----------
+async function majActionsIA(){
+  try{
+    const [p,h]=await Promise.all([api("articles",{params:{statut:"a_trier",ia:"propose",limite:1}}),
+                                   api("articles",{params:{statut:"a_trier",ia:"hors_sujet",limite:1}})]);
+    $("#valider-ia").textContent=`Valider les ${p.total} propositions d'Albert`; $("#valider-ia").hidden=!p.total;
+    $("#masquer-hs").textContent=`Masquer les ${h.total} hors sujet`; $("#masquer-hs").hidden=!h.total;
+    $("#actions-ia").hidden=!p.total&&!h.total;
+  }catch(e){}
+}
+$("#valider-ia").onclick=async()=>{
+  if(!confirm("Classer tous ces articles selon la proposition d'Albert ? Ils seront publiés sur le site."))return;
+  try{const r=await api("articles/valider-ia",{methode:"POST"});toast(`${r.classes} articles classés et publiés.`);chargerListe("trier",true)}catch(e){toast(e.message,true)}
+};
+$("#masquer-hs").onclick=async()=>{
+  if(!confirm("Masquer tous les articles qu'Albert juge hors sujet ? Ils restent dans la base et peuvent être réaffichés."))return;
+  try{const r=await api("articles/masquer-hors-sujet",{methode:"POST"});toast(`${r.masques} articles masqués.`);chargerListe("trier",true)}catch(e){toast(e.message,true)}
+};
 
 // ---------- sources ----------
 let REF_SOURCES={types:{},themes:{},niveaux_gdacs:[]}, SOURCES=[];

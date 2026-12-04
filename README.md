@@ -101,6 +101,15 @@ La réponse d'Albert est reçue en streaming : un modèle lent ne coupe pas la c
 
 Sur Alwaysdata, ajouter `ALBERT_API_KEY` dans les variables d'environnement de la tâche planifiée.
 
+## Tri par l'IA (API Albert)
+
+Après chaque collecte (si `ALBERT_API_KEY` est définie), `collecteur/tri_ia.py` envoie à Albert, par lots de 40, les titres des nouveaux articles et des articles à trier. Pour chacun, Albert indique la zone, le thème et le pays (code ISO à 3 lettres).
+
+- Article déjà classé par les mots-clés : seul le **pays** est enregistré (il sert à la carte par pays).
+- Article **à trier** : la zone et le thème d'Albert sont une **proposition**, jamais publiée sans validation. Dans l'onglet « À trier », la proposition est présélectionnée (« proposé par Albert ») : on vérifie et on clique sur « Classer », ou « Valider les N propositions d'Albert » pour tout classer d'un coup. Les articles jugés hors du champ de MAP (sport, culture, politique française) sont marqués « hors sujet selon Albert » et peuvent être masqués d'un clic.
+- GDACS et ReliefWeb donnent eux-mêmes le pays : il est repris tel quel.
+- À la main : `uv run collecteur/tri_ia.py`.
+
 ## Design
 
 Le site public utilise le [Système de design de l'État](https://www.systeme-de-design.gouv.fr/) (DSFR v1.15.4), servi localement depuis `site/dsfr/` (seuls les fichiers utilisés : CSS, JS, police Marianne, icônes). Thèmes clair et sombre via « Paramètres d'affichage ». Mise en page : filtres en haut, carte à gauche, onglets « Fil d'actualité » et « Synthèse du jour » à droite ; tout s'empile sur téléphone.
