@@ -141,7 +141,9 @@ Le site et l'API sont réservés aux utilisateurs connectés (adresse e-mail et 
 
 ### Mentions légales, données personnelles et accessibilité
 
-La page publique `/mentions` (lien en pied de page) présente l'éditeur, l'hébergeur, les données personnelles traitées (avec leurs durées de conservation et les droits des utilisateurs), le cookie de session et l'état d'accessibilité. Deux réglages facultatifs du `.env` : `MAP_RESPONSABLE` (responsable de la publication et du traitement) et `MAP_CONTACT` (adresse de contact). Vides, les phrases qui les citent ne s'affichent pas. **À faire valider par le délégué à la protection des données de l'École.**
+La page publique `/mentions` (lien en pied de page) présente l'éditeur, l'hébergeur, les données personnelles traitées (avec leurs durées de conservation et les droits des utilisateurs), le cookie de session et l'état d'accessibilité. Deux réglages facultatifs du `.env` : `MAP_RESPONSABLE` (responsable de la publication et du traitement) et `MAP_CONTACT` (adresse de contact). Vides, les phrases qui les citent ne s'affichent pas.
+
+La même page contient la déclaration d'accessibilité (RGAA 4.1.2). Tant qu'aucun audit n'a été réalisé, la loi impose la mention « non conforme » : c'est la valeur par défaut. Après un audit, renseigner `MAP_ACCESSIBILITE` (`partiellement` ou `totalement`), `MAP_ACCESSIBILITE_TAUX` (pourcentage de critères respectés) et `MAP_ACCESSIBILITE_AUDIT` (date et auditeur) : la déclaration et la mention du pied de page se mettent à jour. **À faire valider par le délégué à la protection des données de l'École.**
 
 Chacun peut supprimer son compte depuis « Mon compte » (droit à l'effacement) ; l'administrateur par défaut ne le peut pas.
 

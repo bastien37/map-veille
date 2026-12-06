@@ -222,7 +222,7 @@ app.include_router(routeur_admin)
 def accueil(request: Request, cx=Depends(comptes.connexion_ecriture)):
     if not comptes.utilisateur_courant(request, cx):
         return RedirectResponse("/connexion", 303)
-    return FileResponse(SITE / "index.html", headers={"Cache-Control": "no-store"})
+    return comptes.page_html(SITE / "index.html")
 
 
 app.mount("/", StaticFiles(directory=SITE), name="site")

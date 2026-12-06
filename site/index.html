@@ -70,18 +70,20 @@ svg.choix-pays .pays:not(.sel){opacity:.45}
 .resume ul{margin:0}
 .resume p{margin-bottom:.5rem}
 /* Sur petit écran, les étiquettes de la carte seraient illisibles : une liste de zones les remplace */
-#zonelist,#payslist{display:none}
-@media (max-width:767.98px){svg .tag{display:none}#zonelist{display:flex}#payslist:not([hidden]){display:flex}.mode-pays-actif #zonelist{display:none}}
+#zonelist{display:none}
+@media (max-width:767.98px){svg .tag{display:none}#zonelist{display:flex}.mode-pays-actif #zonelist{display:none}}
 /* Carte agrandie (fenêtre plein écran) : zoom par boutons, déplacement au doigt */
 #agrandir{display:none}
 @media (max-width:991.98px){#agrandir{display:inline-flex}}
 .zoom{overflow:auto;max-height:70vh;border:1px solid var(--border-default-grey);border-radius:.25rem;-webkit-overflow-scrolling:touch}
 .zoom svg{max-width:none}
 #zoom svg .tag{display:inline}
-#zonelist .fr-tag,#payslist .fr-tag{gap:.5rem}
-#zonelist .nw,#payslist .nw{color:var(--text-default-warning);font-weight:700}
-#zonelist .fr-tag[aria-pressed="true"] .nw,#payslist .fr-tag[aria-pressed="true"] .nw{color:inherit}
+#zonelist .fr-tag,#pays-texte .fr-tag{gap:.5rem}
+#zonelist .nw,#pays-texte .nw{color:var(--text-default-warning);font-weight:700}
+#zonelist .fr-tag[aria-pressed="true"] .nw,#pays-texte .fr-tag[aria-pressed="true"] .nw{color:inherit}
 @media (max-width:991.98px){.carte{position:static}}
+/* Onglets Fil / Synthèse sur très petit écran (320 px, texte espacé) : sans icône pour tenir sur une ligne */
+@media (max-width:399.98px){.fr-tabs__tab.fr-icon-sparkling-2-line::before{display:none}.fr-tabs__tab{padding-left:.75rem;padding-right:.75rem}}
 @media (prefers-reduced-motion:reduce){.zone path.z{transition:none}}
 </style>
 </head>
@@ -195,7 +197,15 @@ svg.choix-pays .pays:not(.sel){opacity:.45}
         <svg id="map" viewBox="0 0 960 480" role="group" aria-label="Carte du monde par zones : activez une zone pour filtrer le fil"></svg>
         <button class="fr-btn fr-btn--secondary fr-btn--sm fr-mt-1w" id="agrandir" type="button" aria-controls="modal-carte" data-fr-opened="false">Agrandir la carte</button>
         <ul class="fr-tags-group fr-mt-2w" id="zonelist" aria-label="Zones"></ul>
-        <ul class="fr-tags-group fr-mt-2w" id="payslist" aria-label="Pays les plus cités" hidden></ul>
+        <!-- Mode Pays : chiffres en texte, pas seulement en couleur (RGAA 3.1) -->
+        <div id="pays-texte" hidden>
+          <p class="fr-text--sm fr-mt-2w fr-mb-1w" id="payslist-titre">Pays les plus cités</p>
+          <ul class="fr-tags-group" id="payslist" aria-labelledby="payslist-titre"></ul>
+          <section class="fr-accordion fr-mt-1w">
+            <h3 class="fr-accordion__title"><button type="button" class="fr-accordion__btn" aria-expanded="false" aria-controls="pays-tous" id="pays-tous-bouton">Tous les pays cités</button></h3>
+            <div class="fr-collapse" id="pays-tous"><ul class="fr-tags-group" id="pays-tous-liste" aria-labelledby="pays-tous-bouton"></ul></div>
+          </section>
+        </div>
         <p class="fr-text--xs fr-mt-1w fr-mb-0" id="note-pays" hidden></p>
         <div class="legende fr-text--xs fr-mt-1w fr-mb-0">
           <span>Nombre d'informations :</span>
@@ -259,7 +269,7 @@ svg.choix-pays .pays:not(.sel){opacity:.45}
     <div class="fr-footer__bottom">
       <ul class="fr-footer__bottom-list">
         <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="mentions">Mentions légales et données personnelles</a></li>
-        <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="mentions#accessibilite">Accessibilité : partiellement conforme</a></li>
+        <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="mentions#accessibilite">Accessibilité : {{accessibilite}}</a></li>
         <li class="fr-footer__bottom-item">
           <button class="fr-footer__bottom-link fr-icon-theme-fill fr-btn--icon-left" aria-controls="fr-theme-modal" data-fr-opened="false">Paramètres d'affichage</button>
         </li>
@@ -539,10 +549,13 @@ function dessinerPays(r){
     c.querySelector("title").textContent=`${pNom(iso)} : ${n} information${n>1?"s":""}`;
   });
   svg.classList.toggle("choix-pays",!!fPays);
-  const top=Object.entries(r.pays).sort((a,b)=>b[1].total-a[1].total).slice(0,12);
-  $("#payslist").innerHTML=top.map(([iso,x])=>`<li><button type="button" class="fr-tag" data-pays="${iso}" aria-pressed="${fPays===iso}">
-    <span>${esc(pNom(iso))}</span><strong>${x.total}</strong>${x.nouveaux?`<span class="nw">● ${x.nouveaux}</span>`:""}</button></li>`).join("");
-  $("#payslist").querySelectorAll("[data-pays]").forEach(b=>b.onclick=()=>choisirPays(b.dataset.pays));
+  const tries=Object.entries(r.pays).sort((a,b)=>b[1].total-a[1].total);
+  const etiquette=([iso,x])=>`<li><button type="button" class="fr-tag" data-pays="${iso}" aria-pressed="${fPays===iso}">
+    <span>${esc(pNom(iso))}</span><strong>${x.total}</strong>${x.nouveaux?`<span class="nw">● ${x.nouveaux} <span class="fr-sr-only">nouvelles</span></span>`:""}</button></li>`;
+  $("#payslist").innerHTML=tries.slice(0,12).map(etiquette).join("");
+  $("#pays-tous-liste").innerHTML=[...tries].sort((a,b)=>pNom(a[0]).localeCompare(pNom(b[0]),"fr")).map(etiquette).join("");
+  $("#pays-tous-bouton").textContent=`Tous les pays cités, par ordre alphabétique (${tries.length})`;
+  document.querySelectorAll("#pays-texte [data-pays]").forEach(b=>b.onclick=()=>choisirPays(b.dataset.pays));
   const part=r.total?Math.round(100*(r.total-r.sans_pays)/r.total):0;
   $("#note-pays").textContent=`Pays connu pour ${part} % des informations (indiqué par GDACS, ReliefWeb ou Albert).`;
 }
@@ -588,9 +601,10 @@ function dessinerCarte(syn){
     const [ex,ey]=z.etiquette||[0,0];
     T.g.setAttribute("transform",`translate(${ex-(x+2)/2},${ey})`);
     const b=$(`#zonelist [data-z="${z.code}"]`);
-    b.innerHTML=`<span>${esc(z.nom)}</span><strong>${n}</strong>${nw?`<span class="nw">● ${nw}</span>`:""}`;
+    // nom accessible = texte visible complété (RGAA 6.1 / WCAG 2.5.3) : « <zone> 25 informations, 3 nouvelles »
+    b.innerHTML=`<span>${esc(z.nom)}</span><strong>${n} <span class="fr-sr-only">information${n>1?"s":""}</span></strong>`+
+      (nw?`<span class="nw">● ${nw} <span class="fr-sr-only">nouvelle${nw>1?"s":""}</span></span>`:"");
     b.setAttribute("aria-pressed",fZone===z.code);
-    b.setAttribute("aria-label",g.getAttribute("aria-label"));
   });
   svg.classList.toggle("choix",!!fZone);
   document.querySelectorAll("#themes .fr-tag").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===fTheme));
@@ -601,9 +615,15 @@ function dessinerCarte(syn){
 }
 
 // ---------- fil d'actualité ----------
+// Langue d'un titre (RGAA 8.7) : les sources anglophones (BBC, Al Jazeera, DW, ReliefWeb, GDACS) sont lues
+// avec la bonne prononciation par les lecteurs d'écran. Repérage par les petits mots les plus fréquents.
+const MOTS_EN=/\b(the|of|and|in|to|for|with|on|after|over|says|is|are|as|at|by|from|amid|its|has|have|will|new)\b/gi;
+const MOTS_FR=/\b(le|la|les|des|du|une|un|et|est|dans|pour|sur|au|aux|avec|après|selon|qui|que|ses|son|ont|sont)\b/gi;
+const SOURCES_EN=/BBC|Al Jazeera|Deutsche Welle|ReliefWeb|GDACS/i;   // sources qui publient en anglais
+const langue=(t,source="")=>(SOURCES_EN.test(source)||(t.match(MOTS_EN)||[]).length>(t.match(MOTS_FR)||[]).length)?' lang="en"':"";
 const ligne=i=>`<li>
     ${i.nouveau?'<p class="fr-badge fr-badge--new fr-badge--sm fr-mb-1v">Nouveau</p>':""}
-    <h3 class="fr-text--md fr-text--bold"><a href="${esc(i.lien)}" target="_blank" rel="noopener" title="${esc(i.titre)} – nouvelle fenêtre">${esc(i.titre)}</a></h3>
+    <h3 class="fr-text--md fr-text--bold"><a href="${esc(i.lien)}" target="_blank" rel="noopener" title="${esc(i.titre)} – nouvelle fenêtre"${langue(i.titre,i.source)}>${esc(i.titre)}</a></h3>
     <p class="meta fr-text--xs"><span>${esc(i.source)}</span><span>${fmtH(i.date)}</span><span>${esc(zNom(i.zone))}</span><span>${esc(tNom(i.theme))}</span></p>
   </li>`;
 
@@ -648,7 +668,7 @@ async function actualiser(){
     if(n!==requete)return;          // une requête plus récente a été lancée entre-temps
     dessinerCarte(syn); dessinerFil(res); afficherResume();
     svg.classList.toggle("mode-pays",modeCarte==="pays"); document.body.classList.toggle("mode-pays-actif",modeCarte==="pays");
-    $("#payslist").hidden=$("#note-pays").hidden=modeCarte!=="pays";
+    $("#pays-texte").hidden=$("#note-pays").hidden=modeCarte!=="pays";
     svg.setAttribute("aria-label",modeCarte==="pays"?"Carte du monde par pays : activez un pays pour filtrer le fil":"Carte du monde par zones : activez une zone pour filtrer le fil");
     if(rp)dessinerPays(rp);
   }catch(e){ if(n===requete)erreur(e) }

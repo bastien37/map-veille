@@ -107,11 +107,33 @@
   <p><strong>Cookies :</strong> MAP n'utilise qu'un cookie, strictement nécessaire à la connexion ; il ne sert pas à suivre votre navigation et
   n'exige donc pas de consentement. Le choix du thème clair ou sombre est gardé dans votre navigateur.</p>
 
-  <h2 id="accessibilite">Accessibilité</h2>
-  <p>MAP est <strong>partiellement conforme</strong> au référentiel général d'amélioration de l'accessibilité (RGAA) : il utilise le Système de design de l'État,
-  et ses pages ont été contrôlées automatiquement (outil axe-core, critères WCAG 2.1 A et AA) sans anomalie, mais elles n'ont pas fait l'objet d'un audit complet.
-  Pour signaler une difficulté d'accès, <!--si:contact-->écrivez à <a href="mailto:{{contact}}">{{contact}}</a><!--/si:contact--><!--sinon:contact-->adressez-vous aux administrateurs de MAP<!--/sinon:contact-->. Sans réponse satisfaisante, vous pouvez saisir le
-  <a href="https://formulaire.defenseurdesdroits.fr/" target="_blank" rel="noopener" title="Défenseur des droits – nouvelle fenêtre">Défenseur des droits</a>.</p>
+  <h2 id="accessibilite">Déclaration d'accessibilité</h2>
+  <p>Les administrateurs de MAP s'engagent à rendre le site accessible conformément à l'article 47 de la loi n° 2005-102 du 11 février 2005.
+  Cette déclaration s'applique au site MAP (pages de connexion, carte et fil d'actualité, synthèse, compte, mentions et administration).</p>
+  <h3>État de conformité</h3>
+  <p>MAP est <strong>{{accessibilite}}</strong> avec le référentiel général d'amélioration de l'accessibilité (RGAA), version 4.1.2<!--sinon:taux-->, car il n'a pas encore fait l'objet d'un audit de conformité<!--/sinon:taux-->.</p>
+  <!--si:taux--><h3>Résultats des tests</h3>
+  <p>L'audit de conformité <!--si:audit-->({{audit}}) <!--/si:audit-->révèle que {{taux}} % des critères du RGAA sont respectés.</p><!--/si:taux-->
+  <!--sinon:taux--><p>Les pages ont été contrôlées avec l'outil automatique axe-core (critères WCAG 2.1 et 2.2, niveaux A et AA), au clavier et à 320 pixels de large, sans anomalie détectée.
+  Ces contrôles ne couvrent qu'une partie des critères : seul un audit complet permet de déclarer un niveau de conformité.</p><!--/sinon:taux-->
+  <h3>Contenus non accessibles</h3>
+  <ul>
+    <li>La carte interactive n'est pas utilisable avec un lecteur d'écran ; les mêmes informations sont proposées sous forme de listes (zones et pays) et dans le fil d'actualité.</li>
+    <li>Les titres et résumés des articles proviennent des sources d'information ; leur qualité (langue, structure) ne dépend pas de MAP.</li>
+    <li>Les synthèses sont générées automatiquement par l'IA Albert et peuvent contenir des erreurs.</li>
+  </ul>
+  <h3>Établissement de cette déclaration</h3>
+  <p>Technologies utilisées : HTML, CSS, JavaScript, SVG. Le site utilise le Système de design de l'État (DSFR).
+  Outils de contrôle : axe-core, navigation au clavier, zoom et affichage à 320 pixels de large.</p>
+  <h3>Retour d'information et contact</h3>
+  <p>Si vous n'arrivez pas à accéder à un contenu ou à un service, <!--si:contact-->écrivez à <a href="mailto:{{contact}}">{{contact}}</a><!--/si:contact--><!--sinon:contact-->adressez-vous aux administrateurs de MAP<!--/sinon:contact--> pour être orienté vers une alternative accessible ou obtenir le contenu sous une autre forme.</p>
+  <h3>Voies de recours</h3>
+  <p>Si vous avez signalé un défaut d'accessibilité sans obtenir de réponse satisfaisante, vous pouvez saisir le Défenseur des droits :</p>
+  <ul>
+    <li>par le <a href="https://formulaire.defenseurdesdroits.fr/" target="_blank" rel="noopener" title="formulaire du Défenseur des droits – nouvelle fenêtre">formulaire en ligne</a> ;</li>
+    <li>auprès d'un <a href="https://www.defenseurdesdroits.fr/saisir/delegues" target="_blank" rel="noopener" title="délégués du Défenseur des droits – nouvelle fenêtre">délégué près de chez vous</a> ;</li>
+    <li>par courrier gratuit, sans affranchissement : Défenseur des droits, Libre réponse 71120, 75342 Paris CEDEX 07.</li>
+  </ul>
   </div></div>
 </main>
 
@@ -135,7 +157,7 @@
     <div class="fr-footer__bottom">
       <ul class="fr-footer__bottom-list">
         <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="mentions">Mentions légales et données personnelles</a></li>
-        <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="mentions#accessibilite">Accessibilité : partiellement conforme</a></li>
+        <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="mentions#accessibilite">Accessibilité : {{accessibilite}}</a></li>
         <li class="fr-footer__bottom-item">
           <button class="fr-footer__bottom-link fr-icon-theme-fill fr-btn--icon-left" aria-controls="fr-theme-modal" data-fr-opened="false">Paramètres d'affichage</button>
         </li>

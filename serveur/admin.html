@@ -39,9 +39,9 @@ body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15p
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 
 /* Onglets */
-nav[role=tablist]{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
-nav[role=tablist] button{font:inherit;font-weight:600;font-size:.92rem;background:none;border:none;border-bottom:3px solid transparent;color:var(--muted);padding:10px 14px;cursor:pointer;white-space:nowrap;display:flex;gap:8px;align-items:center}
-nav[role=tablist] button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+[role=tablist]{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+[role=tablist] button{font:inherit;font-weight:600;font-size:.92rem;background:none;border:none;border-bottom:3px solid transparent;color:var(--muted);padding:10px 14px;cursor:pointer;white-space:nowrap;display:flex;gap:8px;align-items:center}
+[role=tablist] button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
 .compte{font-family:var(--mono);font-size:.72rem;background:var(--warnbg);color:var(--warn);padding:1px 7px;border-radius:999px}
 .compte:empty{display:none}
 
@@ -63,7 +63,8 @@ td.h1{background:var(--blue-france-975-75)} td.h2{background:var(--heat1)} td.h3
 
 /* Formulaires */
 .filtres{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
-.champ{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--muted);font-weight:500}
+.champ{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--muted);font-weight:500;max-width:100%}
+.champ input,.champ select{max-width:100%}
 input,select,button{font:inherit;font-size:.88rem}
 input[type=search],select{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:4px;padding:6px 8px;min-width:0}
 input[type=search]{width:min(320px,100%)}
@@ -79,6 +80,10 @@ input[type=search]{width:min(320px,100%)}
 .articles{list-style:none;margin:0;padding:0}
 .articles li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
 .articles li:last-child{border-bottom:none}
+/* petit écran : les actions passent sous le titre ; les boutons longs peuvent revenir à la ligne (RGAA 10.11) */
+@media (max-width:575.98px){.articles li{grid-template-columns:minmax(0,1fr)}.btn{white-space:normal;text-align:left}}
+.articles h3,.articles .meta{overflow-wrap:anywhere}
+.articles li>*{min-width:0} .actions select{max-width:100%;min-width:0}   /* listes aux options longues : rétrécissent au lieu de déborder */
 .articles h3{font-size:.95rem;font-weight:600;margin:0 0 3px}
 .articles h3 a{color:inherit;text-decoration:none;background-image:none} .articles h3 a:hover{text-decoration:underline}
 .meta{font-family:var(--mono);font-size:.72rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 10px}
@@ -182,14 +187,14 @@ form.fiche textarea{min-height:56px;resize:vertical}
 <main class="wrap" id="contenu" role="main">
   <h1 class="fr-h3">Administration</h1>
 
-  <nav role="tablist" aria-label="Sections">
+  <div role="tablist" aria-label="Sections" class="onglets">
     <button role="tab" id="t-tableau" aria-controls="v-tableau" aria-selected="true">Tableau de bord</button>
     <button role="tab" id="t-trier" aria-controls="v-trier" aria-selected="false">À trier <span class="compte" id="c-trier"></span></button>
     <button role="tab" id="t-articles" aria-controls="v-articles" aria-selected="false">Articles</button>
     <button role="tab" id="t-sources" aria-controls="v-sources" aria-selected="false">Sources</button>
     <button role="tab" id="t-collectes" aria-controls="v-collectes" aria-selected="false">Collectes <span class="compte" id="c-erreurs"></span></button>
     <button role="tab" id="t-utilisateurs" aria-controls="v-utilisateurs" aria-selected="false">Utilisateurs</button>
-  </nav>
+  </div>
 
   <!-- Tableau de bord -->
   <section id="v-tableau" role="tabpanel" aria-labelledby="t-tableau">
@@ -198,11 +203,11 @@ form.fiche textarea{min-height:56px;resize:vertical}
       <div class="grille2">
         <div class="panel">
           <h2>Articles visibles sur le site, 30 derniers jours</h2>
-          <div class="defile"><table id="croise"></table></div>
+          <div class="defile" tabindex="0" role="region" aria-label="Tableau croisé zones et thèmes (défilant)"><table id="croise"></table></div>
         </div>
         <div class="panel">
           <h2>Sources</h2>
-          <div class="defile"><table id="sources"></table></div>
+          <div class="defile" tabindex="0" role="region" aria-label="Articles par source (défilant)"><table id="sources"></table></div>
         </div>
       </div>
     </div>
@@ -302,7 +307,7 @@ form.fiche textarea{min-height:56px;resize:vertical}
       <div class="panel">
         <h2>Comptes</h2>
         <p class="muted" style="margin:0;font-size:.82rem" id="u-regles"></p>
-        <div class="defile"><table id="u-comptes"></table></div>
+        <div class="defile" tabindex="0" role="region" aria-label="Comptes (défilant)"><table id="u-comptes"></table></div>
       </div>
       <div class="panel">
         <h2>Adresses autorisées hors domaine de l'École</h2>
@@ -407,12 +412,20 @@ function toast(texte,erreur=false){
 // ---------- onglets ----------
 const ONGLETS={tableau:chargerTableau,trier:()=>chargerListe("trier",true),articles:()=>chargerListe("articles",true),collectes:chargerCollectes,sources:chargerSources,utilisateurs:chargerUtilisateurs};
 function ouvrir(nom){
-  document.querySelectorAll("[role=tab]").forEach(b=>b.setAttribute("aria-selected",b.id==="t-"+nom));
+  // un seul onglet atteignable par Tab (celui affiché) ; les flèches passent aux autres (modèle d'onglets ARIA)
+  document.querySelectorAll("[role=tab]").forEach(b=>{b.setAttribute("aria-selected",b.id==="t-"+nom);b.tabIndex=b.id==="t-"+nom?0:-1});
   document.querySelectorAll("[role=tabpanel]").forEach(p=>p.hidden=p.id!=="v-"+nom);
   try{localStorage.setItem("map-admin-onglet",nom)}catch{}
   ONGLETS[nom]();
 }
 document.querySelectorAll("[role=tab]").forEach(b=>b.onclick=()=>ouvrir(b.id.slice(2)));
+$("[role=tablist]").addEventListener("keydown",e=>{
+  const tabs=[...document.querySelectorAll("[role=tab]")], i=tabs.indexOf(document.activeElement);
+  const cible={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[e.key];
+  if(i<0||cible===undefined)return;
+  e.preventDefault();
+  const b=tabs[(cible+tabs.length)%tabs.length]; b.focus(); ouvrir(b.id.slice(2));
+});
 
 // ---------- tableau de bord ----------
 async function chargerTableau(){
@@ -443,6 +456,12 @@ function remplirFiltres(){
 const select=(o,val,cls)=>`<select class="${cls}" aria-label="${cls==="z"?"Zone":"Thème"}"><option value="">${cls==="z"?"Zone…":"Thème…"}</option>`+
   Object.entries(o).map(([k,v])=>`<option value="${k}"${k===val?" selected":""}>${esc(v)}</option>`).join("")+`</select>`;
 
+// Langue d'un titre (RGAA 8.7) : les sources anglophones (BBC, Al Jazeera, DW, ReliefWeb, GDACS) sont lues
+// avec la bonne prononciation par les lecteurs d'écran. Repérage par les petits mots les plus fréquents.
+const MOTS_EN=/\b(the|of|and|in|to|for|with|on|after|over|says|is|are|as|at|by|from|amid|its|has|have|will|new)\b/gi;
+const MOTS_FR=/\b(le|la|les|des|du|une|un|et|est|dans|pour|sur|au|aux|avec|après|selon|qui|que|ses|son|ont|sont)\b/gi;
+const SOURCES_EN=/BBC|Al Jazeera|Deutsche Welle|ReliefWeb|GDACS/i;   // sources qui publient en anglais
+const langue=(t,source="")=>(SOURCES_EN.test(source)||(t.match(MOTS_EN)||[]).length>(t.match(MOTS_FR)||[]).length)?' lang="en"':"";
 function ligne(a){
   const aTrier=(!a.zone||!a.theme)&&!a.masque, horsSujet=a.ia_zone==="hors_sujet";
   if(aTrier&&!horsSujet&&a.ia_zone)   // préremplit les listes : proposition d'Albert, sinon ce qu'ont trouvé les mots-clés
@@ -453,7 +472,7 @@ function ligne(a){
     (!a.zone||!a.theme)&&!a.masque?'<span class="pastille p-trier">à trier</span>':""].join("");
   return `<li data-id="${a.id}" class="${a.masque?"masque":""}">
     <div style="min-width:0">
-      <h3><a href="${esc(a.lien)}" target="_blank" rel="noopener">${esc(a.titre)}</a></h3>
+      <h3><a href="${esc(a.lien)}" target="_blank" rel="noopener" title="${esc(a.titre)} – nouvelle fenêtre"${langue(a.titre,a.source)}>${esc(a.titre)}</a></h3>
       <div class="meta"><span>n° ${a.id}</span><span>${esc(a.source)}</span><span>${fmt(a.date)}</span>${pastilles}</div>
     </div>
     <div class="actions">${select(ZONES,a.zone,"z")}${select(THEMES,a.theme,"t")}

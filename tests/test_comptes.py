@@ -189,7 +189,7 @@ def test_supprimer_mon_compte(chemin, boite):
 
 def test_page_mentions_publique(chemin, monkeypatch):
     client = TestClient(serveur.app)
-    for nom in ("MAP_RESPONSABLE", "MAP_CONTACT"):
+    for nom in ("MAP_RESPONSABLE", "MAP_CONTACT", "MAP_ACCESSIBILITE", "MAP_ACCESSIBILITE_TAUX", "MAP_ACCESSIBILITE_AUDIT"):
         monkeypatch.delenv(nom, raising=False)
     vide = client.get("/mentions").text   # rien de renseigné : ni section, ni phrase vide
     assert "Responsable et contact" not in vide and "Responsable du traitement" not in vide
@@ -202,7 +202,20 @@ def test_page_mentions_publique(chemin, monkeypatch):
     monkeypatch.setenv("MAP_RESPONSABLE", "Jean <Dupont>")
     complet = client.get("/mentions")
     assert complet.status_code == 200 and "Jean &lt;Dupont&gt;" in complet.text
-    assert "alwaysdata" in complet.text and "partiellement conforme" in complet.text
+    assert "alwaysdata" in complet.text and "<strong>non conforme</strong>" in complet.text   # sans audit
+    assert "Accessibilité : non conforme" in client.get("/connexion").text
+
+
+def test_declaration_accessibilite_apres_audit(chemin, monkeypatch):
+    monkeypatch.setenv("MAP_ACCESSIBILITE", "Partiellement")
+    monkeypatch.setenv("MAP_ACCESSIBILITE_TAUX", "87 %")
+    monkeypatch.setenv("MAP_ACCESSIBILITE_AUDIT", "mars 2027, par la DSI")
+    client = TestClient(serveur.app)
+    page = client.get("/mentions").text
+    assert "<strong>partiellement conforme</strong>" in page and "87 % des critères" in page
+    assert "mars 2027, par la DSI" in page and "pas encore fait l'objet" not in page and "{{" not in page
+    assert "Accessibilité : partiellement conforme" in page
+    assert "Accessibilité : partiellement conforme" in connecter(client, chemin, "chef@ecole.test").get("/").text
 
 
 def test_email_html_avec_logo_joint(monkeypatch):

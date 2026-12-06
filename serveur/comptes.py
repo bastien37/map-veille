@@ -200,9 +200,23 @@ def administrateur(u=Depends(utilisateur)):
 # ---------------------------------------------------------------------------
 # Pages
 # ---------------------------------------------------------------------------
+ETATS_ACCESSIBILITE = {"non": "non conforme", "partiellement": "partiellement conforme", "totalement": "totalement conforme"}
+
+
+def etat_accessibilite():
+    """MAP_ACCESSIBILITE = non | partiellement | totalement. Par défaut « non conforme » : sans audit, c'est la mention réglementaire."""
+    return ETATS_ACCESSIBILITE.get(os.environ.get("MAP_ACCESSIBILITE", "").strip().lower(), "non conforme")
+
+
+def page_html(chemin):
+    """Page servie avec la mention d'accessibilité du pied de page."""
+    return HTMLResponse(chemin.read_text(encoding="utf-8").replace("{{accessibilite}}", etat_accessibilite()),
+                        headers={"Cache-Control": "no-store"})
+
+
 @routeur.get("/connexion", include_in_schema=False)
 def page_connexion():
-    return FileResponse(PAGE_CONNEXION, headers={"Cache-Control": "no-store"})
+    return page_html(PAGE_CONNEXION)
 
 
 @routeur.get("/mentions", include_in_schema=False)
@@ -211,7 +225,10 @@ def page_mentions():
     MAP_RESPONSABLE et MAP_CONTACT sont facultatifs : vides, les phrases qui les citent disparaissent."""
     import html
     valeurs = {"responsable": os.environ.get("MAP_RESPONSABLE", "").strip(),
-               "contact": os.environ.get("MAP_CONTACT", "").strip()}
+               "contact": os.environ.get("MAP_CONTACT", "").strip(),
+               # résultats d'audit (facultatifs) : taux de critères respectés, et date/auditeur en texte libre
+               "taux": os.environ.get("MAP_ACCESSIBILITE_TAUX", "").strip().rstrip("% "),
+               "audit": os.environ.get("MAP_ACCESSIBILITE_AUDIT", "").strip()}
     conditions = {**valeurs, "les_deux": valeurs["responsable"] and valeurs["contact"],
                   "responsable_ou_contact": valeurs["responsable"] or valeurs["contact"]}
     page = (RACINE / "site" / "mentions.html").read_text(encoding="utf-8")
@@ -221,7 +238,7 @@ def page_mentions():
         page = page.replace(f"<!--{garde}:{cle}-->", "").replace(f"<!--/{garde}:{cle}-->", "")
     for cle, valeur in valeurs.items():
         page = page.replace("{{" + cle + "}}", html.escape(valeur))
-    return HTMLResponse(page)
+    return HTMLResponse(page.replace("{{accessibilite}}", etat_accessibilite()))
 
 
 # ---------------------------------------------------------------------------
