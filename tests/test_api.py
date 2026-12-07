@@ -62,6 +62,14 @@ def test_codes_inconnus_refuses(client):
     assert client.get("/api/synthese", params={"theme": "xyz"}).status_code == 422
 
 
+def test_plusieurs_zones_et_pays(client):
+    where, params = serveur.filtre_sql("asi,eur", None, 30, pays="FRA,DEU")
+    assert "zone IN (?,?)" in where and "pays IN (?,?)" in where and params[1:] == ["FRA", "DEU", "asi", "eur"]
+    assert client.get("/api/articles", params={"zone": "asi,xyz"}).status_code == 422
+    assert client.get("/api/articles", params={"zone": "asi,eur", "pays": "FRA,DEU"}).status_code == 200
+    assert client.get("/api/synthese", params={"pays": "FRA,de"}).status_code == 422
+
+
 def test_journal_des_collectes(client):
     j = client.get("/api/collectes").json()
     assert j[0]["hors_ligne"] is True and {s["statut"] for s in j[0]["sources"]} == {"ok"}

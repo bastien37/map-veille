@@ -169,7 +169,7 @@ svg.choix-pays .pays:not(.sel){opacity:.45}
       <div class="fr-col-12 fr-col-md-4 fr-col-lg-3">
         <div class="fr-select-group fr-mb-0">
           <label class="fr-label" for="zone">Zone géographique
-            <span class="fr-hint-text">Ou cliquez une zone sur la carte</span></label>
+            <span class="fr-hint-text">Ou cliquez une ou plusieurs zones sur la carte</span></label>
           <select class="fr-select" id="zone"><option value="">Toutes les zones</option></select>
         </div>
       </div>
@@ -194,7 +194,7 @@ svg.choix-pays .pays:not(.sel){opacity:.45}
             <div class="fr-segmented__element"><input value="pays" type="radio" id="m-pays" name="mode-carte"><label class="fr-label" for="m-pays">Pays</label></div>
           </div>
         </fieldset>
-        <svg id="map" viewBox="0 0 960 480" role="group" aria-label="Carte du monde par zones : activez une zone pour filtrer le fil"></svg>
+        <svg id="map" viewBox="0 0 960 480" role="group" aria-label="Carte du monde par zones : activez une ou plusieurs zones pour filtrer le fil"></svg>
         <button class="fr-btn fr-btn--secondary fr-btn--sm fr-mt-1w" id="agrandir" type="button" aria-controls="modal-carte" data-fr-opened="false">Agrandir la carte</button>
         <ul class="fr-tags-group fr-mt-2w" id="zonelist" aria-label="Zones"></ul>
         <!-- Mode Pays : chiffres en texte, pas seulement en couleur (RGAA 3.1) -->
@@ -427,9 +427,11 @@ svg.choix-pays .pays:not(.sel){opacity:.45}
 // Aucune donnée dans ce fichier : zones, thèmes, tracé de la carte, actualités et synthèses viennent de l'API.
 const API="api";   // même serveur que la page (voir serveur/app.py)
 const PAS=30;
-let ZONES=[], THEMES=[], fZone=null, fTheme=null, fQ="", fJours=30, fPays=null, requete=0, affiches=0, totalFil=0;
+let ZONES=[], THEMES=[], fZones=[], fTheme=null, fQ="", fJours=30, fPays=[], requete=0, affiches=0, totalFil=0;
 let modeCarte="zones", PAYS_GEO=null;
-const filtres=()=>({theme:fTheme,q:fQ,jours:fJours,pays:fPays});
+// zones et pays : sélection multiple, envoyée à l'API séparée par des virgules
+const liste=a=>a.length?a.join(","):undefined, basculer=(a,x)=>a.includes(x)?a.filter(y=>y!==x):[...a,x];
+const filtres=()=>({theme:fTheme,q:fQ,jours:fJours,pays:liste(fPays)});
 const pNom=c=>PAYS_GEO?.[c]?.nom||c;
 const $=s=>document.querySelector(s);
 const fmtH=d=>new Date(d).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
@@ -509,12 +511,12 @@ function construire(ref){
     b.addEventListener("click",()=>{fTheme=fTheme===t.code?null:t.code;actualiser()});
     li.appendChild(b); $("#themes").appendChild(li);
   });
-  $("#zone").addEventListener("change",e=>{fZone=e.target.value||null;actualiser()});
-  $("#reset").addEventListener("click",()=>{fZone=null;fTheme=null;fPays=null;fQ="";$("#q").value="";fJours=30;$("#p30").checked=true;actualiser()});
+  $("#zone").addEventListener("change",e=>{if(e.target.value==="*")return;fZones=e.target.value?[e.target.value]:[];fPays=[];actualiser()});
+  $("#reset").addEventListener("click",()=>{fZones=[];fTheme=null;fPays=[];fQ="";$("#q").value="";fJours=30;$("#p30").checked=true;actualiser()});
   $("#mode-carte").addEventListener("change",async e=>{
     modeCarte=e.target.value;
     if(modeCarte==="pays"&&!PAYS_GEO){try{await chargerPays()}catch(err){modeCarte="zones";$("#m-zones").checked=true}}
-    if(modeCarte==="zones")fPays=null;
+    if(modeCarte==="zones")fPays=[];
     actualiser();
   });
   // recherche pendant la frappe (après 400 ms sans frappe) ; Entrée ou la loupe lancent tout de suite
@@ -536,21 +538,21 @@ async function chargerPays(){
   }
   svg.insertBefore(gPays,svg.firstChild);
 }
-function choisirPays(iso){fPays=fPays===iso?null:iso;fZone=null;actualiser()}
+function choisirPays(iso){fPays=basculer(fPays,iso);fZones=[];actualiser()}
 function dessinerPays(r){
   const comptes=Object.values(r.pays).map(x=>x.total), lmax=Math.log(1+Math.max(1,...comptes));
   gPays.querySelectorAll(".pays").forEach(c=>{
     const iso=c.dataset.p, {total:n=0,nouveaux:nw=0}=r.pays[iso]||{};
     c.dataset.h=n?Math.max(1,Math.ceil(4*Math.log(1+n)/lmax)):0;   // échelle logarithmique : quelques pays concentrent l'actualité
-    c.classList.toggle("sel",fPays===iso);
-    if(n){c.setAttribute("tabindex","0");c.setAttribute("role","button");c.setAttribute("aria-pressed",fPays===iso);
+    c.classList.toggle("sel",fPays.includes(iso));
+    if(n){c.setAttribute("tabindex","0");c.setAttribute("role","button");c.setAttribute("aria-pressed",fPays.includes(iso));
       c.setAttribute("aria-label",`${pNom(iso)} : ${n} information${n>1?"s":""}, dont ${nw} nouvelle${nw>1?"s":""}`)}
     else{c.removeAttribute("tabindex");c.removeAttribute("role");c.removeAttribute("aria-pressed");c.removeAttribute("aria-label")}
     c.querySelector("title").textContent=`${pNom(iso)} : ${n} information${n>1?"s":""}`;
   });
-  svg.classList.toggle("choix-pays",!!fPays);
+  svg.classList.toggle("choix-pays",fPays.length>0);
   const tries=Object.entries(r.pays).sort((a,b)=>b[1].total-a[1].total);
-  const etiquette=([iso,x])=>`<li><button type="button" class="fr-tag" data-pays="${iso}" aria-pressed="${fPays===iso}">
+  const etiquette=([iso,x])=>`<li><button type="button" class="fr-tag" data-pays="${iso}" aria-pressed="${fPays.includes(iso)}">
     <span>${esc(pNom(iso))}</span><strong>${x.total}</strong>${x.nouveaux?`<span class="nw">● ${x.nouveaux} <span class="fr-sr-only">nouvelles</span></span>`:""}</button></li>`;
   $("#payslist").innerHTML=tries.slice(0,12).map(etiquette).join("");
   $("#pays-tous-liste").innerHTML=[...tries].sort((a,b)=>pNom(a[0]).localeCompare(pNom(b[0]),"fr")).map(etiquette).join("");
@@ -561,8 +563,7 @@ function dessinerPays(r){
 }
 
 function choisirZone(c){
-  fZone=fZone===c?null:c; actualiser();
-  if(svg.parentNode.id==="zoom")window.dsfr?.(document.getElementById("modal-carte")).modal.conceal();   // retour au fil filtré
+  fZones=basculer(fZones,c); fPays=[]; actualiser();   // la carte agrandie reste ouverte : on peut choisir plusieurs zones
 }
 
 // ---------- carte agrandie : on déplace la même carte dans la fenêtre, puis on la remet ----------
@@ -590,8 +591,8 @@ function dessinerCarte(syn){
     const {total:n=0,nouveaux:nw=0}=syn.zones[z.code]||{};
     const g=svg.querySelector(`[data-z="${z.code}"]`);
     g.dataset.h=n===0?0:Math.max(1,Math.ceil(4*n/maxN));
-    g.classList.toggle("sel",fZone===z.code);
-    g.setAttribute("aria-pressed",fZone===z.code);
+    g.classList.toggle("sel",fZones.includes(z.code));
+    g.setAttribute("aria-pressed",fZones.includes(z.code));
     g.setAttribute("aria-label",`${z.nom} : ${n} information${n>1?"s":""}, dont ${nw} nouvelle${nw>1?"s":""}`);
     const T=z.tag; T.n.textContent=n; T.t.textContent=z.court||z.nom; T.nw.textContent=nw?`● ${nw}`:"";
     let x=8; T.n.setAttribute("x",x); x+=T.n.getComputedTextLength()+6;
@@ -604,12 +605,14 @@ function dessinerCarte(syn){
     // nom accessible = texte visible complété (RGAA 6.1 / WCAG 2.5.3) : « <zone> 25 informations, 3 nouvelles »
     b.innerHTML=`<span>${esc(z.nom)}</span><strong>${n} <span class="fr-sr-only">information${n>1?"s":""}</span></strong>`+
       (nw?`<span class="nw">● ${nw} <span class="fr-sr-only">nouvelle${nw>1?"s":""}</span></span>`:"");
-    b.setAttribute("aria-pressed",fZone===z.code);
+    b.setAttribute("aria-pressed",fZones.includes(z.code));
   });
-  svg.classList.toggle("choix",!!fZone);
+  svg.classList.toggle("choix",fZones.length>0);
   document.querySelectorAll("#themes .fr-tag").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===fTheme));
-  $("#zone").value=fZone||"";
-  $("#reset").hidden=!fZone&&!fTheme&&!fPays&&!fQ&&fJours===30;
+  const sel=$("#zone"), plusieurs=sel.querySelector('[value="*"]');   // la liste déroulante ne montre qu'une zone
+  if(fZones.length>1){(plusieurs||sel.appendChild(new Option("","*"))).textContent=`${fZones.length} zones sélectionnées`;sel.value="*"}
+  else{plusieurs?.remove();sel.value=fZones[0]||""}
+  $("#reset").hidden=!fZones.length&&!fTheme&&!fPays.length&&!fQ&&fJours===30;
   $("#maj").textContent=syn.mise_a_jour?fmtH(syn.mise_a_jour):"aucune collecte";
   $("#srcs").textContent=syn.sources.join(", ")||"aucune";
 }
@@ -635,7 +638,7 @@ function boutonPlus(){
 
 function dessinerFil(res){
   totalFil=res.total; affiches=res.articles.length;
-  $("#ftitle").textContent=(fPays?pNom(fPays):fZone?zNom(fZone):"Toutes les zones")+(fTheme?" · "+tNom(fTheme):"")+(fQ?` · « ${fQ} »`:"");
+  $("#ftitle").textContent=(fPays.length?fPays.map(pNom).join(", "):fZones.length?fZones.map(zNom).join(", "):"Toutes les zones")+(fTheme?" · "+tNom(fTheme):"")+(fQ?` · « ${fQ} »`:"");
   $("#fcount").textContent=`${res.total} information${res.total>1?"s":""} · ${res.nouveaux} nouvelle${res.nouveaux>1?"s":""}`;
   $("#list").innerHTML=res.articles.length?res.articles.map(ligne).join("")
     :`<li><p class="fr-mb-0">Aucune information pour ce filtre${fQ?` contenant « ${esc(fQ)} »`:""} sur ${fJours===1?"les dernières 24 h":`les ${fJours} derniers jours`}.</p></li>`;
@@ -645,7 +648,7 @@ function dessinerFil(res){
 async function afficherPlus(){
   const b=$("#plus"); b.disabled=true; b.textContent="Chargement…";
   try{
-    const res=await api("articles",{zone:fZone,...filtres(),limite:PAS,decalage:affiches});
+    const res=await api("articles",{zone:liste(fZones),...filtres(),limite:PAS,decalage:affiches});
     const premier=affiches;
     affiches+=res.articles.length;
     $("#list").insertAdjacentHTML("beforeend",res.articles.map(ligne).join(""));
@@ -664,12 +667,13 @@ async function actualiser(){
   $("#list").setAttribute("aria-busy","true");
   try{
     const pays=modeCarte==="pays"?api("pays",{...filtres(),pays:undefined}):null;   // tous les pays, même si l'un est choisi
-    const [syn,res,rp]=await Promise.all([api("synthese",filtres()),api("articles",{zone:fZone,...filtres(),limite:PAS}),pays]);
+    const [syn,res,rp]=await Promise.all([api("synthese",filtres()),api("articles",{zone:liste(fZones),...filtres(),limite:PAS}),pays]);
     if(n!==requete)return;          // une requête plus récente a été lancée entre-temps
-    dessinerCarte(syn); dessinerFil(res); afficherResume();
+    // classes d'abord : les étiquettes des zones, masquées en mode pays, ne se mesurent qu'une fois visibles
     svg.classList.toggle("mode-pays",modeCarte==="pays"); document.body.classList.toggle("mode-pays-actif",modeCarte==="pays");
+    dessinerCarte(syn); dessinerFil(res); afficherResume();
     $("#pays-texte").hidden=$("#note-pays").hidden=modeCarte!=="pays";
-    svg.setAttribute("aria-label",modeCarte==="pays"?"Carte du monde par pays : activez un pays pour filtrer le fil":"Carte du monde par zones : activez une zone pour filtrer le fil");
+    svg.setAttribute("aria-label",modeCarte==="pays"?"Carte du monde par pays : activez un ou plusieurs pays pour filtrer le fil":"Carte du monde par zones : activez une ou plusieurs zones pour filtrer le fil");
     if(rp)dessinerPays(rp);
   }catch(e){ if(n===requete)erreur(e) }
   finally{ $("#list").removeAttribute("aria-busy") }
@@ -679,13 +683,13 @@ async function actualiser(){
 // Le texte vient d'une IA : tout est échappé, seuls « ## titre » et « - puce » sont mis en forme.
 // Filtre la synthèse sur la zone et le thème choisis (même logique que l'e-mail, collecteur/synthese.py)
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
-function filtrerSynthese(texte,zone,theme){
-  if(!zone&&!theme)return texte;
-  const nz=zone?norm(zNom(zone)):null, nt=theme?norm(tNom(theme)):null;
+function filtrerSynthese(texte,zones,theme){
+  if(!zones.length&&!theme)return texte;
+  const zone=zones.length>0, nzs=zones.map(z=>norm(zNom(z))), nt=theme?norm(tNom(theme)):null;
   let out=[], garder=!zone, titre=null, points=0;
   for(const ligne of texte.split("\n")){
     const l=ligne.trim();
-    if(l.startsWith("#")){const h=norm(l.replace(/^#+\s*/,""));garder=!zone||h.includes(nz)||nz.includes(h);titre=garder?l:null;continue}
+    if(l.startsWith("#")){const h=norm(l.replace(/^#+\s*/,""));garder=!zone||nzs.some(nz=>h.includes(nz)||nz.includes(h));titre=garder?l:null;continue}
     const puce=/^[-*•]/.test(l);
     if(titre===null&&!puce){if(!zone&&l)out.push(l);continue}
     if(!garder)continue;
@@ -721,7 +725,7 @@ const fmtSemaine=d=>{const l=new Date(d+"T12:00:00Z"),f=new Date(l);f.setUTCDate
   return `Semaine du ${l.toLocaleDateString("fr-FR",{day:"numeric",month:"short"})} au ${f.toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}`};
 function afficherResume(){
   const s=resumeCourant; if(!s)return;
-  const texte=filtrerSynthese(s.texte,fZone,fTheme), filtre=[fZone&&zNom(fZone),fTheme&&tNom(fTheme)].filter(Boolean).join(" · ");
+  const texte=filtrerSynthese(s.texte,fZones,fTheme), filtre=[fZones.map(zNom).join(", "),fTheme&&tNom(fTheme)].filter(Boolean).join(" · ");
   $("#resume").innerHTML=(filtre?`<p class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon">Filtrée : ${esc(filtre)}</p>`:"")+
     (texte?miseEnForme(texte):`<p>Rien sur ${esc(filtre)} dans cette synthèse.</p>`);
   $("#resume-info").textContent=`${s.nb_articles} ${s.type==="semaine"?"articles de la semaine":"nouveaux articles"} résumés par ${s.modele}, le ${fmtH(s.cree)}.`;

@@ -64,9 +64,14 @@ def maintenant() -> datetime:
     return datetime.now(timezone.utc).replace(microsecond=0)
 
 
+PAYS_LISTE = r"^[A-Z]{3}(,[A-Z]{3}){0,49}$"   # un ou plusieurs pays (ISO 3), séparés par des virgules
+
+
 def verifier(zone: Optional[str], theme: Optional[str]):
-    if zone is not None and zone not in base.ZONES:
-        raise HTTPException(422, f"Zone inconnue : {zone}. Codes valides : {', '.join(base.ZONES)}")
+    """zone : un code ou plusieurs séparés par des virgules (sélection multiple sur la carte)."""
+    for z in (zone.split(",") if zone else []):
+        if z not in base.ZONES:
+            raise HTTPException(422, f"Zone inconnue : {z}. Codes valides : {', '.join(base.ZONES)}")
     if theme is not None and theme not in base.THEMES:
         raise HTTPException(422, f"Thème inconnu : {theme}. Codes valides : {', '.join(base.THEMES)}")
 
@@ -76,14 +81,16 @@ def filtre_sql(zone, theme, jours, q=None, pays=None):
     depuis = (maintenant() - timedelta(days=jours)).isoformat()
     clauses, params = ["date_pub >= ?"], [depuis]
     if pays:
-        clauses.append("pays = ?")
-        params.append(pays)
+        liste = pays.split(",")
+        clauses.append(f"pays IN ({','.join('?' * len(liste))})")
+        params += liste
     for mot in (collect.normaliser(q).split() if q else []):   # sans accents ni majuscules ; tous les mots
         clauses.append("titre_norm LIKE ?")
         params.append(f"%{mot}%")
     if zone:
-        clauses.append("zone = ?")
-        params.append(zone)
+        liste = zone.split(",")
+        clauses.append(f"zone IN ({','.join('?' * len(liste))})")
+        params += liste
     if theme:
         clauses.append("theme = ?")
         params.append(theme)
@@ -109,7 +116,7 @@ def referentiel(cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisate
 @app.get("/api/synthese", summary="Nombre d'articles et de nouveautés par zone (coloration de la carte)")
 def synthese(theme: Optional[str] = None, jours: int = Query(30, ge=1, le=365),
              q: Optional[str] = Query(None, max_length=100),
-             pays: Optional[str] = Query(None, pattern="^[A-Z]{3}$"),
+             pays: Optional[str] = Query(None, pattern=PAYS_LISTE),
              cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisateur)):
     verifier(None, theme)
     where, params = filtre_sql(None, theme, jours, q, pays)
@@ -137,7 +144,7 @@ def articles(zone: Optional[str] = None, theme: Optional[str] = None,
              jours: int = Query(30, ge=1, le=365),
              limite: int = Query(150, ge=1, le=500), decalage: int = Query(0, ge=0),
              q: Optional[str] = Query(None, max_length=100),
-             pays: Optional[str] = Query(None, pattern="^[A-Z]{3}$"),
+             pays: Optional[str] = Query(None, pattern=PAYS_LISTE),
              cx: sqlite3.Connection = Depends(connexion), _=Depends(utilisateur)):
     verifier(zone, theme)
     where, params = filtre_sql(zone, theme, jours, q, pays)
