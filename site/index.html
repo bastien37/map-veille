@@ -427,11 +427,11 @@ svg.choix-pays .pays:not(.sel){opacity:.45}
 // Aucune donnée dans ce fichier : zones, thèmes, tracé de la carte, actualités et synthèses viennent de l'API.
 const API="api";   // même serveur que la page (voir serveur/app.py)
 const PAS=30;
-let ZONES=[], THEMES=[], fZones=[], fTheme=null, fQ="", fJours=30, fPays=[], requete=0, affiches=0, totalFil=0;
+let ZONES=[], THEMES=[], fZones=[], fThemes=[], fQ="", fJours=30, fPays=[], requete=0, affiches=0, totalFil=0;
 let modeCarte="zones", PAYS_GEO=null;
 // zones et pays : sélection multiple, envoyée à l'API séparée par des virgules
 const liste=a=>a.length?a.join(","):undefined, basculer=(a,x)=>a.includes(x)?a.filter(y=>y!==x):[...a,x];
-const filtres=()=>({theme:fTheme,q:fQ,jours:fJours,pays:liste(fPays)});
+const filtres=()=>({theme:liste(fThemes),q:fQ,jours:fJours,pays:liste(fPays)});
 const pNom=c=>PAYS_GEO?.[c]?.nom||c;
 const $=s=>document.querySelector(s);
 const fmtH=d=>new Date(d).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
@@ -508,11 +508,11 @@ function construire(ref){
   THEMES.forEach(t=>{
     const li=document.createElement("li"), b=document.createElement("button");
     b.type="button"; b.className="fr-tag"; b.textContent=t.nom; b.dataset.t=t.code; b.setAttribute("aria-pressed","false");
-    b.addEventListener("click",()=>{fTheme=fTheme===t.code?null:t.code;actualiser()});
+    b.addEventListener("click",()=>{fThemes=basculer(fThemes,t.code);actualiser()});
     li.appendChild(b); $("#themes").appendChild(li);
   });
   $("#zone").addEventListener("change",e=>{if(e.target.value==="*")return;fZones=e.target.value?[e.target.value]:[];fPays=[];actualiser()});
-  $("#reset").addEventListener("click",()=>{fZones=[];fTheme=null;fPays=[];fQ="";$("#q").value="";fJours=30;$("#p30").checked=true;actualiser()});
+  $("#reset").addEventListener("click",()=>{fZones=[];fThemes=[];fPays=[];fQ="";$("#q").value="";fJours=30;$("#p30").checked=true;actualiser()});
   $("#mode-carte").addEventListener("change",async e=>{
     modeCarte=e.target.value;
     if(modeCarte==="pays"&&!PAYS_GEO){try{await chargerPays()}catch(err){modeCarte="zones";$("#m-zones").checked=true}}
@@ -608,11 +608,11 @@ function dessinerCarte(syn){
     b.setAttribute("aria-pressed",fZones.includes(z.code));
   });
   svg.classList.toggle("choix",fZones.length>0);
-  document.querySelectorAll("#themes .fr-tag").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===fTheme));
+  document.querySelectorAll("#themes .fr-tag").forEach(b=>b.setAttribute("aria-pressed",fThemes.includes(b.dataset.t)));
   const sel=$("#zone"), plusieurs=sel.querySelector('[value="*"]');   // la liste déroulante ne montre qu'une zone
   if(fZones.length>1){(plusieurs||sel.appendChild(new Option("","*"))).textContent=`${fZones.length} zones sélectionnées`;sel.value="*"}
   else{plusieurs?.remove();sel.value=fZones[0]||""}
-  $("#reset").hidden=!fZones.length&&!fTheme&&!fPays.length&&!fQ&&fJours===30;
+  $("#reset").hidden=!fZones.length&&!fThemes.length&&!fPays.length&&!fQ&&fJours===30;
   $("#maj").textContent=syn.mise_a_jour?fmtH(syn.mise_a_jour):"aucune collecte";
   $("#srcs").textContent=syn.sources.join(", ")||"aucune";
 }
@@ -638,7 +638,7 @@ function boutonPlus(){
 
 function dessinerFil(res){
   totalFil=res.total; affiches=res.articles.length;
-  $("#ftitle").textContent=(fPays.length?fPays.map(pNom).join(", "):fZones.length?fZones.map(zNom).join(", "):"Toutes les zones")+(fTheme?" · "+tNom(fTheme):"")+(fQ?` · « ${fQ} »`:"");
+  $("#ftitle").textContent=(fPays.length?fPays.map(pNom).join(", "):fZones.length?fZones.map(zNom).join(", "):"Toutes les zones")+(fThemes.length?" · "+fThemes.map(tNom).join(", "):"")+(fQ?` · « ${fQ} »`:"");
   $("#fcount").textContent=`${res.total} information${res.total>1?"s":""} · ${res.nouveaux} nouvelle${res.nouveaux>1?"s":""}`;
   $("#list").innerHTML=res.articles.length?res.articles.map(ligne).join("")
     :`<li><p class="fr-mb-0">Aucune information pour ce filtre${fQ?` contenant « ${esc(fQ)} »`:""} sur ${fJours===1?"les dernières 24 h":`les ${fJours} derniers jours`}.</p></li>`;
@@ -683,9 +683,9 @@ async function actualiser(){
 // Le texte vient d'une IA : tout est échappé, seuls « ## titre » et « - puce » sont mis en forme.
 // Filtre la synthèse sur la zone et le thème choisis (même logique que l'e-mail, collecteur/synthese.py)
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
-function filtrerSynthese(texte,zones,theme){
-  if(!zones.length&&!theme)return texte;
-  const zone=zones.length>0, nzs=zones.map(z=>norm(zNom(z))), nt=theme?norm(tNom(theme)):null;
+function filtrerSynthese(texte,zones,themes){
+  if(!zones.length&&!themes.length)return texte;
+  const zone=zones.length>0, nzs=zones.map(z=>norm(zNom(z))), nts=themes.map(t=>norm(tNom(t)));
   let out=[], garder=!zone, titre=null, points=0;
   for(const ligne of texte.split("\n")){
     const l=ligne.trim();
@@ -694,7 +694,7 @@ function filtrerSynthese(texte,zones,theme){
     if(titre===null&&!puce){if(!zone&&l)out.push(l);continue}
     if(!garder)continue;
     const m=l.match(/^[-*•]\s*\[([^\]]+)\]/);
-    if(nt&&m&&!(norm(m[1]).includes(nt)||nt.includes(norm(m[1]))))continue;
+    if(nts.length&&m&&!nts.some(nt=>norm(m[1]).includes(nt)||nt.includes(norm(m[1]))))continue;
     if(titre){out.push("",titre);titre=""}
     out.push(l); points++;
   }
@@ -725,7 +725,7 @@ const fmtSemaine=d=>{const l=new Date(d+"T12:00:00Z"),f=new Date(l);f.setUTCDate
   return `Semaine du ${l.toLocaleDateString("fr-FR",{day:"numeric",month:"short"})} au ${f.toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}`};
 function afficherResume(){
   const s=resumeCourant; if(!s)return;
-  const texte=filtrerSynthese(s.texte,fZones,fTheme), filtre=[fZones.map(zNom).join(", "),fTheme&&tNom(fTheme)].filter(Boolean).join(" · ");
+  const texte=filtrerSynthese(s.texte,fZones,fThemes), filtre=[fZones.map(zNom).join(", "),fThemes.map(tNom).join(", ")].filter(Boolean).join(" · ");
   $("#resume").innerHTML=(filtre?`<p class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon">Filtrée : ${esc(filtre)}</p>`:"")+
     (texte?miseEnForme(texte):`<p>Rien sur ${esc(filtre)} dans cette synthèse.</p>`);
   $("#resume-info").textContent=`${s.nb_articles} ${s.type==="semaine"?"articles de la semaine":"nouveaux articles"} résumés par ${s.modele}, le ${fmtH(s.cree)}.`;

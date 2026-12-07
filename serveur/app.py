@@ -68,12 +68,13 @@ PAYS_LISTE = r"^[A-Z]{3}(,[A-Z]{3}){0,49}$"   # un ou plusieurs pays (ISO 3), s�
 
 
 def verifier(zone: Optional[str], theme: Optional[str]):
-    """zone : un code ou plusieurs séparés par des virgules (sélection multiple sur la carte)."""
+    """zone et theme : un code ou plusieurs séparés par des virgules (sélection multiple)."""
     for z in (zone.split(",") if zone else []):
         if z not in base.ZONES:
             raise HTTPException(422, f"Zone inconnue : {z}. Codes valides : {', '.join(base.ZONES)}")
-    if theme is not None and theme not in base.THEMES:
-        raise HTTPException(422, f"Thème inconnu : {theme}. Codes valides : {', '.join(base.THEMES)}")
+    for th in (theme.split(",") if theme else []):
+        if th not in base.THEMES:
+            raise HTTPException(422, f"Thème inconnu : {th}. Codes valides : {', '.join(base.THEMES)}")
 
 
 def filtre_sql(zone, theme, jours, q=None, pays=None):
@@ -92,8 +93,9 @@ def filtre_sql(zone, theme, jours, q=None, pays=None):
         clauses.append(f"zone IN ({','.join('?' * len(liste))})")
         params += liste
     if theme:
-        clauses.append("theme = ?")
-        params.append(theme)
+        liste = theme.split(",")
+        clauses.append(f"theme IN ({','.join('?' * len(liste))})")
+        params += liste
     return " AND ".join(clauses), params
 
 

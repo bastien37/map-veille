@@ -68,6 +68,9 @@ def test_plusieurs_zones_et_pays(client):
     assert client.get("/api/articles", params={"zone": "asi,xyz"}).status_code == 422
     assert client.get("/api/articles", params={"zone": "asi,eur", "pays": "FRA,DEU"}).status_code == 200
     assert client.get("/api/synthese", params={"pays": "FRA,de"}).status_code == 422
+    where, params = serveur.filtre_sql(None, "def,eco", 30)
+    assert "theme IN (?,?)" in where and params[1:] == ["def", "eco"]
+    assert client.get("/api/synthese", params={"theme": "def,xyz"}).status_code == 422
 
 
 def test_journal_des_collectes(client):
