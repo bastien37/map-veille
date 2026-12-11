@@ -92,3 +92,24 @@ def test_tri_limite_dans_le_temps(chemin, monkeypatch):
     assert len(APPELS) == 1   # les autres lots attendent la collecte suivante
     assert cx.execute("SELECT COUNT(*) FROM articles WHERE ia_zone IS NULL").fetchone()[0] == 2
     cx.close()
+
+
+def test_proposition_toujours_complete(chemin, monkeypatch):
+    cx = base.ouvrir(chemin)
+    cx.execute("DELETE FROM articles")
+    for i, titre in enumerate(["Sans thème", "Sans zone", "Thème en toutes lettres"]):
+        cx.execute("INSERT INTO articles (titre, titre_norm, source, date_pub, lien, ajout, maj) VALUES (?, ?, 'T', ?, ?, ?, ?)",
+                   (titre, titre.lower(), base.maintenant_utc().isoformat(), f"https://x.test/{i}",
+                    base.maintenant_utc().isoformat(), base.maintenant_utc().isoformat()))
+    cx.commit()
+    reponses = {"Sans thème": {"zone": "eur", "theme": None, "pays": "FRA"},
+                "Sans zone": {"zone": None, "theme": "def", "pays": "UKR"},
+                "Thème en toutes lettres": {"zone": "Europe", "theme": "Économie et énergie", "pays": None}}
+    monkeypatch.setattr(tri_ia, "classer_lot", lambda lot, cle, modele: {
+        a["id"]: {**reponses[a["titre"]], "zone": tri_ia._code(reponses[a["titre"]]["zone"], base.ZONES),
+                  "theme": tri_ia._code(reponses[a["titre"]]["theme"], base.THEMES)} for a in lot})
+    tri_ia.analyser(cx, base.maintenant_utc(), cle="x")
+    l = {r["titre"]: (r["ia_zone"], r["ia_theme"]) for r in cx.execute("SELECT titre, ia_zone, ia_theme FROM articles")}
+    assert l == {"Sans thème": (tri_ia.HORS_SUJET, None), "Sans zone": ("rus", "def"),
+                 "Thème en toutes lettres": ("eur", "eco")}
+    cx.close()
