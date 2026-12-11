@@ -61,7 +61,6 @@ Un article classé à la main n'est plus jamais modifié par le collecteur, et i
 |---|---|---|---|
 | `rss` | Le Monde, France 24, RFI, franceinfo | aucune | Actualité internationale des grands médias français |
 | `rss` | BBC News (World), Al Jazeera English, Deutsche Welle (World) | aucune | Points de vue internationaux, en anglais. Le tri reconnaît aussi des mots-clés anglais ; le sport et la culture d'Al Jazeera restent « à trier ». |
-| `rss` | Vie publique (discours) | aucune | Déclarations officielles du Président, du gouvernement et des ministres (Affaires étrangères, Armées…). Beaucoup de politique intérieure : à laisser trier par Albert. France Diplomatie ne propose plus de flux RSS. |
 | `gdacs` | [GDACS](https://www.gdacs.org/) (ONU / Commission européenne) | aucune | Alertes orange et rouges : séismes, cyclones, inondations, volcans, sécheresses, feux, tsunamis. Pays fourni par l'API. |
 | `reliefweb` | [ReliefWeb](https://apidoc.reliefweb.int/) (OCHA, ONU) | **appname** | Rapports humanitaires en français, pays fourni par l'API. Désactivé tant que l'appname n'est pas obtenu. |
 
