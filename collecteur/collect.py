@@ -20,6 +20,7 @@ Le site les lit à travers l'API (serveur/app.py) : aucune donnée n'est écrite
 Seuls le titre, la source, la date et le lien sont conservés (exigence C03).
 """
 import argparse
+import gzip
 import html
 import json
 import os
@@ -132,7 +133,7 @@ def http(url: str, donnees: dict = None, essais: int = 3, pause: float = 6,
             **({"Content-Type": "application/json"} if corps else {})})
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
-                return r.read()
+                return decompresser(r.read())
         except urllib.error.HTTPError as e:
             if e.code in (429, 500, 502, 503, 504) and i < essais - 1:
                 attente = pause * (i + 1)
@@ -144,6 +145,16 @@ def http(url: str, donnees: dict = None, essais: int = 3, pause: float = 6,
                 continue
             raise
     raise RuntimeError("échec après plusieurs essais")
+
+
+def decompresser(brut: bytes) -> bytes:
+    """Certains serveurs (ex. vie-publique.fr) envoient du gzip sans l'annoncer ni qu'on l'ait demandé."""
+    if brut[:2] == b"\x1f\x8b":
+        try:
+            return gzip.decompress(brut)
+        except (OSError, EOFError):
+            pass
+    return brut
 
 
 def lire_json(brut: bytes, vide=None):

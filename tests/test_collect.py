@@ -229,3 +229,10 @@ def test_tri_des_titres_en_anglais(titre, zone, theme):
     ref = collect.referentiels()
     a = collect.trier(collect.article(titre, "https://ex.org/1", None, "BBC"), ref)
     assert (a["zone"], a["theme"]) == (zone, theme)
+
+
+def test_gzip_non_annonce_decompresse():
+    import gzip
+    rss = b'<?xml version="1.0"?><rss version="2.0"><channel><item><title>Essai</title><link>https://x.test/a</link></item></channel></rss>'
+    assert collect.decompresser(gzip.compress(rss)) == rss and collect.decompresser(rss) == rss
+    assert collect.lire_rss(collect.decompresser(gzip.compress(rss)), "Vie publique")[0]["titre"] == "Essai"
