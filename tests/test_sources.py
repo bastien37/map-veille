@@ -35,10 +35,10 @@ def client(chemin, monkeypatch):
 def test_sources_initiales(chemin):
     cx = base.ouvrir(chemin)
     sources = base.lister_sources(cx)
-    assert len(sources) == 10
+    assert len(sources) == 11
     assert {s["nom"] for s in base.lister_sources(cx, actives=True)} == \
         {"Le Monde", "France 24", "RFI", "franceinfo", "GDACS (ONU / Commission européenne)",
-         "BBC News (World)", "Al Jazeera English", "Deutsche Welle (World)"}
+         "BBC News (World)", "Al Jazeera English", "Deutsche Welle (World)", "Vie publique (discours)"}
     gdacs = next(s for s in sources if s["type"] == "gdacs")
     assert gdacs["parametres"] == {"niveaux": ["orange", "red"], "jours": 7}
     assert base.config_collecte(gdacs)["niveaux"] == "orange;red"
@@ -52,7 +52,7 @@ def test_migration_v2_vers_v3_ajoute_les_sources(chemin):
     cx.commit()
     cx.close()
     cx = base.ouvrir(chemin)
-    assert len(base.lister_sources(cx)) == 10 and base.a_jour(cx)
+    assert len(base.lister_sources(cx)) == 11 and base.a_jour(cx)
 
 
 @pytest.mark.parametrize("saisie, message", [
@@ -92,7 +92,7 @@ def test_collecte_ignore_les_sources_desactivees(chemin):
 def test_admin_liste_les_sources_avec_leur_etat(client, chemin):
     collect.main(["--base", str(chemin), "--hors-ligne"])
     d = client.get("/api/admin/sources", auth=AUTH).json()
-    assert len(d["sources"]) == 10 and "rss" in d["types"]
+    assert len(d["sources"]) == 11 and "rss" in d["types"]
     gdacs = next(s for s in d["sources"] if s["type"] == "gdacs")
     assert gdacs["articles"] == 3 and "fichier_test" not in gdacs
     assert client.get("/api/admin/sources").status_code == 401
@@ -110,7 +110,7 @@ def test_admin_ajouter_modifier_supprimer(client):
     assert client.patch(f"/api/admin/sources/{ident}", json={"url": "pas-une-url"}, auth=AUTH).status_code == 422
     assert client.delete(f"/api/admin/sources/{ident}", auth=AUTH).status_code == 204
     assert client.delete(f"/api/admin/sources/{ident}", auth=AUTH).status_code == 404
-    assert len(client.get("/api/admin/sources", auth=AUTH).json()["sources"]) == 10
+    assert len(client.get("/api/admin/sources", auth=AUTH).json()["sources"]) == 11
 
 
 def test_admin_tester_une_source_sans_enregistrer(client, monkeypatch, chemin):
@@ -121,7 +121,7 @@ def test_admin_tester_une_source_sans_enregistrer(client, monkeypatch, chemin):
     assert {"zone": "rus", "theme": "def"}.items() <= r["apercu"][0].items()
     cx = base.ouvrir(chemin)
     assert cx.execute("SELECT COUNT(*) FROM articles").fetchone()[0] == 0          # rien d'écrit
-    assert len(base.lister_sources(cx)) == 10
+    assert len(base.lister_sources(cx)) == 11
 
 
 def test_admin_tester_une_source_en_panne(client, monkeypatch):
@@ -146,4 +146,16 @@ def test_sources_internationales_ajoutees_une_seule_fois(chemin):
     cx.close()
     cx = base.ouvrir(chemin)   # déjà en v8 : une source supprimée par un admin ne revient pas
     assert "BBC News (World)" not in {s["nom"] for s in base.lister_sources(cx)}
+    cx.close()
+
+
+def test_vie_publique_ajoutee_aux_bases_v8(chemin):
+    cx = base.ouvrir(chemin)
+    cx.execute("DELETE FROM sources WHERE nom LIKE 'Vie publique%'")
+    cx.execute("PRAGMA user_version = 8")
+    cx.commit()
+    cx.close()
+    cx = base.ouvrir(chemin)
+    noms = [s["nom"] for s in base.lister_sources(cx)]
+    assert noms.count("Vie publique (discours)") == 1 and "BBC News (World)" in noms
     cx.close()
