@@ -17,6 +17,9 @@
 .fr-icon-sparkling-2-line::before,.fr-icon-sparkling-2-line::after{-webkit-mask-image:url(dsfr/icons/weather/sparkling-2-line.svg);mask-image:url(dsfr/icons/weather/sparkling-2-line.svg)}
 .fr-icon-account-circle-line::before,.fr-icon-account-circle-line::after{-webkit-mask-image:url(dsfr/icons/user/account-circle-line.svg);mask-image:url(dsfr/icons/user/account-circle-line.svg)}
 .fr-icon-settings-5-line::before,.fr-icon-settings-5-line::after{-webkit-mask-image:url(dsfr/icons/system/settings-5-line.svg);mask-image:url(dsfr/icons/system/settings-5-line.svg)}
+.fr-icon-question-line::before,.fr-icon-question-line::after{-webkit-mask-image:url(dsfr/icons/system/question-line.svg);mask-image:url(dsfr/icons/system/question-line.svg)}
+.fr-icon-arrow-right-line::before,.fr-icon-arrow-right-line::after{-webkit-mask-image:url(dsfr/icons/arrows/arrow-right-line.svg);mask-image:url(dsfr/icons/arrows/arrow-right-line.svg)}
+#tuto-etapes>section:not(.actif){display:none}
 .fr-icon-refresh-line::before,.fr-icon-refresh-line::after{-webkit-mask-image:url(dsfr/icons/system/refresh-line.svg);mask-image:url(dsfr/icons/system/refresh-line.svg)}
 
 /* Carte : palette bleu France du DSFR (ces variables s'adaptent seules au thème sombre) */
@@ -122,6 +125,7 @@ svg.choix-pays .pays:not(.sel){opacity:.45}
             <ul class="fr-btns-group">
               <li><button class="fr-btn fr-btn--display" aria-controls="fr-theme-modal" data-fr-opened="false">Paramètres d'affichage</button></li>
               <li><a class="fr-btn fr-icon-settings-5-line" href="admin" id="lien-admin" hidden>Administration</a></li>
+              <li><button class="fr-btn fr-icon-question-line" aria-controls="modal-tuto" data-fr-opened="false" id="bouton-tuto">Aide</button></li>
               <li><button class="fr-btn fr-icon-account-circle-line" aria-controls="modal-compte" data-fr-opened="false">Mon compte</button></li>
             </ul>
           </div>
@@ -334,6 +338,67 @@ svg.choix-pays .pays:not(.sel){opacity:.45}
   </div>
 </dialog>
 
+<!-- Tutoriel : ouvert seul à la première connexion, puis par le bouton « Aide » -->
+<dialog id="modal-tuto" class="fr-modal" aria-labelledby="modal-tuto-titre">
+  <div class="fr-container fr-container--fluid fr-container-md">
+    <div class="fr-grid-row fr-grid-row--center">
+      <div class="fr-col-12 fr-col-md-8 fr-col-lg-6">
+        <div class="fr-modal__body">
+          <div class="fr-modal__header">
+            <button aria-controls="modal-tuto" title="Fermer" type="button" class="fr-btn--close fr-btn">Fermer</button>
+          </div>
+          <div class="fr-modal__content">
+            <h2 id="modal-tuto-titre" class="fr-modal__title">Découvrir MAP</h2>
+            <div class="fr-stepper fr-mb-2w">
+              <p class="fr-stepper__title" id="tuto-titre" tabindex="-1"></p>
+              <div class="fr-stepper__steps" id="tuto-barre" data-fr-current-step="1" data-fr-steps="5"></div>
+              <p class="fr-stepper__details" id="tuto-suivante"></p>
+            </div>
+            <div id="tuto-etapes">
+              <section data-titre="Bienvenue sur MAP">
+                <p>MAP rassemble chaque jour l'actualité internationale de sources fiables (presse française et étrangère, agences de l'ONU, alertes de catastrophes) et la classe par zone géographique et par thème.</p>
+                <p class="fr-mb-0">Ce tutoriel présente l'essentiel en quelques étapes. Vous pourrez le rouvrir à tout moment avec le bouton <strong>Aide</strong>, en haut de la page.</p>
+              </section>
+              <section data-titre="La carte">
+                <p>La carte montre combien d'informations concernent chaque zone ; le point indique les <strong>nouvelles</strong> (moins de 24 heures).</p>
+                <ul>
+                  <li>Cliquez une ou plusieurs zones pour filtrer le fil ; un second clic retire une zone.</li>
+                  <li>« Pays » affiche la carte pays par pays, avec la liste des pays les plus cités en dessous.</li>
+                  <li class="fr-mb-0">Sur téléphone, « Agrandir la carte » l'ouvre en plein écran pour zoomer.</li>
+                </ul>
+              </section>
+              <section data-titre="Les filtres">
+                <ul>
+                  <li>Les <strong>thèmes</strong> (défense, diplomatie, économie…) se cumulent : cochez-en plusieurs.</li>
+                  <li>La <strong>recherche</strong> trouve un mot dans les titres et résumés.</li>
+                  <li>La <strong>période</strong> limite le fil aux derniers jours.</li>
+                  <li class="fr-mb-0">« Réinitialiser » efface tous les filtres d'un coup.</li>
+                </ul>
+              </section>
+              <section data-titre="Le fil et la synthèse">
+                <ul>
+                  <li>L'onglet <strong>Fil</strong> liste les articles, du plus récent au plus ancien ; chaque titre ouvre l'article sur le site de sa source.</li>
+                  <li class="fr-mb-0">L'onglet <strong>Synthèse</strong> présente le résumé du jour ou de la semaine rédigé par l'IA Albert, filtré selon les zones et thèmes choisis. C'est un résumé automatique : vérifiez dans les articles avant de citer.</li>
+                </ul>
+              </section>
+              <section data-titre="Mon compte">
+                <p>Dans <strong>Mon compte</strong>, vous pouvez recevoir la synthèse par e-mail après chaque collecte ou chaque semaine, limitée aux zones et thèmes qui vous intéressent.</p>
+                <p class="fr-mb-0"><strong>Paramètres d'affichage</strong>, en haut de la page, permet de passer en thème sombre.</p>
+              </section>
+            </div>
+          </div>
+          <div class="fr-modal__footer">
+            <ul class="fr-btns-group fr-btns-group--inline-reverse fr-btns-group--inline-md fr-btns-group--icon-left">
+              <li><button class="fr-btn fr-icon-arrow-right-line fr-btn--icon-right" type="button" id="tuto-suivant">Suivant</button></li>
+              <li><button class="fr-btn fr-btn--secondary" type="button" id="tuto-precedent">Précédent</button></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
 <!-- Carte agrandie, surtout utile sur téléphone -->
 <dialog id="modal-carte" class="fr-modal" aria-labelledby="modal-carte-titre">
   <div class="fr-container fr-container--fluid fr-container-md">
@@ -447,6 +512,32 @@ async function api(chemin, params={}){
   return r.json();
 }
 
+// ---------- tutoriel ----------
+const modalTuto=document.getElementById("modal-tuto"), etapesTuto=[...document.querySelectorAll("#tuto-etapes>section")];
+let etapeTuto=0, tutoOuvert=false;
+function montrerEtape(n){
+  etapeTuto=Math.max(0,Math.min(n,etapesTuto.length-1));
+  etapesTuto.forEach((li,i)=>li.classList.toggle("actif",i===etapeTuto));
+  const total=etapesTuto.length, derniere=etapeTuto===total-1;
+  $("#tuto-titre").innerHTML=`${esc(etapesTuto[etapeTuto].dataset.titre)}<span class="fr-stepper__state">Étape ${etapeTuto+1} sur ${total}</span>`;
+  $("#tuto-barre").dataset.frCurrentStep=etapeTuto+1; $("#tuto-barre").dataset.frSteps=total;
+  $("#tuto-suivante").innerHTML=derniere?"":`<span class="fr-text--bold">Étape suivante :</span> ${esc(etapesTuto[etapeTuto+1].dataset.titre)}`;
+  $("#tuto-precedent").hidden=etapeTuto===0;
+  $("#tuto-suivant").textContent=derniere?"Terminer":"Suivant";
+  $("#tuto-suivant").classList.toggle("fr-icon-arrow-right-line",!derniere);
+}
+$("#tuto-suivant").addEventListener("click",()=>{
+  if(etapeTuto===etapesTuto.length-1)return window.dsfr?.(modalTuto).modal.conceal();
+  montrerEtape(etapeTuto+1); $("#tuto-titre").focus();
+});
+$("#tuto-precedent").addEventListener("click",()=>{montrerEtape(etapeTuto-1); $("#tuto-titre").focus()});
+modalTuto.addEventListener("dsfr.disclose",()=>{tutoOuvert=true; montrerEtape(0)});
+modalTuto.addEventListener("dsfr.conceal",()=>{   // fermé ou terminé : ne s'ouvre plus tout seul
+  tutoOuvert=false;
+  fetch("api/compte",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({tuto_vu:true})}).catch(()=>{});
+});
+montrerEtape(0);
+
 // ---------- mon compte ----------
 const cases=(id,nom,liste)=>liste.map(x=>`<div class="fr-fieldset__element fr-fieldset__element--inline"><div class="fr-checkbox-group fr-checkbox-group--sm">
   <input type="checkbox" id="${nom}-${x.code}" name="${nom}" value="${x.code}"><label class="fr-label" for="${nom}-${x.code}">${esc(x.nom)}</label></div></div>`).join("");
@@ -457,6 +548,7 @@ async function chargerCompte(){
     $("#compte-themes").insertAdjacentHTML("beforeend",cases("compte-themes","themes",THEMES));
   }
   $("#compte-email").textContent=c.email; $("#lien-admin").hidden=!c.admin;
+  if(!c.tuto_vu&&!tutoOuvert)window.dsfr?.(modalTuto).modal.disclose();   // première connexion
   $("#compte-synthese").checked=c.recoit_synthese; $("#compte-hebdo").checked=c.recoit_hebdo;
   document.querySelectorAll("#form-compte [name=zones]").forEach(x=>x.checked=c.zones.includes(x.value));
   document.querySelectorAll("#form-compte [name=themes]").forEach(x=>x.checked=c.themes.includes(x.value));

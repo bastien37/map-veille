@@ -374,12 +374,14 @@ class Preferences(BaseModel):
     recoit_hebdo: Optional[bool] = None
     zones: Optional[list[str]] = None      # codes ; liste vide = toutes
     themes: Optional[list[str]] = None
+    tuto_vu: Optional[bool] = None
 
 
 def _compte(u) -> dict:
     return {"email": u["email"], "admin": est_admin(u), "recoit_synthese": bool(u["recoit_synthese"]),
             "recoit_hebdo": bool(u["recoit_hebdo"]),
-            "zones": [z for z in u["zones"].split(",") if z], "themes": [t for t in u["themes"].split(",") if t]}
+            "zones": [z for z in u["zones"].split(",") if z], "themes": [t for t in u["themes"].split(",") if t],
+            "tuto_vu": bool(u["tuto_vu"])}
 
 
 @routeur.get("/api/compte", tags=["compte"], summary="Utilisateur connecté (compte aussi la visite)")
@@ -397,7 +399,8 @@ def preferences(p: Preferences, u=Depends(utilisateur), cx=Depends(connexion_ecr
     valeurs = {"recoit_synthese": None if p.recoit_synthese is None else int(p.recoit_synthese),
                "recoit_hebdo": None if p.recoit_hebdo is None else int(p.recoit_hebdo),
                "zones": None if p.zones is None else ",".join(p.zones),
-               "themes": None if p.themes is None else ",".join(p.themes)}
+               "themes": None if p.themes is None else ",".join(p.themes),
+               "tuto_vu": None if p.tuto_vu is None else int(p.tuto_vu)}
     for colonne, v in valeurs.items():   # noms de colonnes fixes ci-dessus, jamais issus de la requête
         if v is not None:
             cx.execute(f"UPDATE utilisateurs SET {colonne} = ? WHERE id = ?", (v, u["id"]))

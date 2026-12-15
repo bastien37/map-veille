@@ -35,10 +35,10 @@ THEMES = {
     "cli": "Climat et catastrophes naturelles",
 }
 
-VERSION_SCHEMA = 8   # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
+VERSION_SCHEMA = 9   # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
                      # v6 : comptes utilisateurs (utilisateurs, adresses_autorisees, sessions, jetons, visites) ;
                      # v7 : syntheses_hebdo, préférences d'e-mail, pays et propositions de tri par Albert ;
-                     # v8 : sources internationales en anglais (SOURCES_V8)
+                     # v8 : sources internationales en anglais (SOURCES_V8) ; v9 : utilisateurs.tuto_vu
 
 TYPES_SOURCES = {
     "rss": "Flux RSS / Atom",
@@ -201,6 +201,7 @@ COLONNES_V7 = [
     ("utilisateurs", "recoit_hebdo", "INTEGER NOT NULL DEFAULT 0"),
     ("utilisateurs", "zones", "TEXT NOT NULL DEFAULT ''"),     # codes séparés par des virgules ; vide = toutes
     ("utilisateurs", "themes", "TEXT NOT NULL DEFAULT ''"),
+    ("utilisateurs", "tuto_vu", "INTEGER NOT NULL DEFAULT 0"),   # v9 : tutoriel de première connexion vu (ou passé)
 ]
 
 ATTENTE_VERROU = 30   # secondes d'attente si un autre programme écrit dans la base

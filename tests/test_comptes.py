@@ -62,7 +62,7 @@ def test_inscription_confirmation_connexion(chemin, boite):
     r = c.get(lien(boite[-1]), follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/" and comptes.COOKIE in r.cookies
     assert c.get("/api/compte").json() == {"email": "eleve@ecole.test", "admin": False, "recoit_synthese": False,
-                                          "recoit_hebdo": False, "zones": [], "themes": []}
+                                          "recoit_hebdo": False, "zones": [], "themes": [], "tuto_vu": False}
     assert c.get(lien(boite[-1]), follow_redirects=False).headers["location"] == "/connexion?erreur=lien"   # usage unique
     c.post("/api/compte/deconnexion")
     assert c.get("/api/compte").status_code == 401
@@ -240,3 +240,20 @@ def test_email_html_avec_logo_joint(monkeypatch):
     assert "cid:logo-eae" in html_ and "Manœuvres" in html_ and 'href="https://map.test"' in html_
     images = [p for p in m.walk() if p.get_content_type() == "image/png"]
     assert len(images) == 1 and images[0]["Content-ID"] == "<logo-eae>"
+
+
+def test_tutoriel_premiere_connexion(chemin):
+    client = connecter(TestClient(serveur.app), chemin, "eleve@ecole.test")
+    assert client.get("/api/compte").json()["tuto_vu"] is False
+    assert client.patch("/api/compte", json={"tuto_vu": True}).json()["tuto_vu"] is True
+    assert client.get("/api/compte").json()["tuto_vu"] is True
+
+
+def test_tutoriel_base_v8_migree(chemin):
+    cx = base.ouvrir(chemin)
+    cx.execute("ALTER TABLE utilisateurs DROP COLUMN tuto_vu")
+    cx.execute("PRAGMA user_version = 8")
+    cx.commit()
+    cx.close()
+    client = connecter(TestClient(serveur.app), chemin, "eleve@ecole.test")
+    assert client.get("/api/compte").json()["tuto_vu"] is False
