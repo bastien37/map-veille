@@ -201,7 +201,7 @@ COLONNES_V7 = [
     ("utilisateurs", "recoit_hebdo", "INTEGER NOT NULL DEFAULT 0"),
     ("utilisateurs", "zones", "TEXT NOT NULL DEFAULT ''"),     # codes séparés par des virgules ; vide = toutes
     ("utilisateurs", "themes", "TEXT NOT NULL DEFAULT ''"),
-    ("utilisateurs", "tuto_vu", "INTEGER NOT NULL DEFAULT 0"),   # v9 : tutoriel de première connexion vu (ou passé)
+    ("utilisateurs", "tuto_vu", "BOOLEAN NOT NULL DEFAULT FALSE CHECK (tuto_vu IN (FALSE, TRUE))"),   # v9 : tutoriel de première connexion vu (ou passé)
 ]
 
 ATTENTE_VERROU = 30   # secondes d'attente si un autre programme écrit dans la base
