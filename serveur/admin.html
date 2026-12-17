@@ -582,7 +582,7 @@ function resumeParametres(s){
 function carteSource(s){
   return `<div class="src${s.actif?"":" inactive"}" data-id="${s.id}">
     <div style="min-width:0">
-      <h3><span class="nom">${esc(s.nom)}</span><span class="pastille p-type">${esc(REF_SOURCES.types[s.type]||s.type)}</span><span class="pastille p-type">${s.langue==="en"?"anglais":"français"}</span>${s.actif?"":'<span class="pastille p-off">désactivée</span>'}</h3>
+      <h3><span class="nom">${esc(s.nom)}</span><span class="pastille p-type">${esc(REF_SOURCES.types[s.type]||s.type)}</span><span class="pastille p-type">${s.langue==="en"?"anglais":"français"}</span>${(s.notes||"").startsWith("Proposée par Albert")?'<span class="pastille p-manuel">proposée par Albert</span>':""}${s.actif?"":'<span class="pastille p-off">désactivée</span>'}</h3>
       <div class="url">${resumeParametres(s)}</div>
       ${s.notes?`<p class="notes">${esc(s.notes)}</p>`:""}
       ${etatSource(s)}

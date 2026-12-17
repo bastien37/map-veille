@@ -35,12 +35,13 @@ THEMES = {
     "cli": "Climat et catastrophes naturelles",
 }
 
-VERSION_SCHEMA = 11  # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
+VERSION_SCHEMA = 12  # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
                      # v6 : comptes utilisateurs (utilisateurs, adresses_autorisees, sessions, jetons, visites) ;
                      # v7 : syntheses_hebdo, préférences d'e-mail, pays et propositions de tri par Albert ;
                      # v8 : sources internationales en anglais (SOURCES_V8) ; v9 : utilisateurs.tuto_vu ;
                      # v10 : envois (journal des e-mails envoyés) ;
-                     # v11 : langues (sources.langue, articles.langue/titre_trad, syntheses.texte_en, utilisateurs.langue)
+                     # v11 : langues (sources.langue, articles.langue/titre_trad, syntheses.texte_en, utilisateurs.langue) ;
+                     # v12 : propositions_sources (sources suggérées par Albert chaque semaine)
 
 TYPES_SOURCES = {
     "rss": "Flux RSS / Atom",
@@ -188,6 +189,13 @@ CREATE TABLE IF NOT EXISTS syntheses_hebdo (
     modele       TEXT NOT NULL,
     nb_articles  INTEGER NOT NULL,
     cree         TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS propositions_sources (    -- flux proposés par Albert : jamais reproposés
+    url     TEXT PRIMARY KEY,
+    nom     TEXT NOT NULL,
+    date    TEXT NOT NULL,
+    statut  TEXT NOT NULL CHECK (statut IN ('ajoutee', 'rejetee')),   -- ajoutee : source créée désactivée
+    detail  TEXT
 );
 CREATE TABLE IF NOT EXISTS syntheses (
     jour         TEXT PRIMARY KEY,               -- AAAA-MM-JJ (jour UTC de la synthèse des nouveaux articles)

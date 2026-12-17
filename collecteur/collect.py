@@ -40,6 +40,7 @@ import feedparser
 import base   # stockage SQLite (collecteur/base.py)
 import synthese   # synthèse quotidienne par l'API Albert (collecteur/synthese.py)
 import traduction   # titres traduits en français / anglais (collecteur/traduction.py)
+import sources_ia   # nouvelles sources proposées chaque semaine par Albert (collecteur/sources_ia.py)
 import tri_ia   # zone, thème et pays proposés par Albert (collecteur/tri_ia.py)
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -382,6 +383,14 @@ def main(argv=None):
                       f"envoyée à {synthese.diffuser_hebdo(cx, hebdo[0])} abonné(s).")
         except Exception as e:   # l'IA en panne ne doit pas faire échouer la collecte
             print(f"[erreur] Synthèse Albert : {e}")
+        try:   # une fois par semaine : sources proposées pour les zones peu couvertes, à valider par un admin
+            chrono = time.monotonic()
+            ajoutees = sources_ia.proposer(cx, MAINTENANT)
+            if ajoutees is not None:
+                print(f"Sources proposées par Albert : {len(ajoutees)} ajoutée(s) désactivée(s), à valider dans "
+                      f"l'onglet Sources" + (f" ({', '.join(ajoutees)})" if ajoutees else "") + f" ({duree(chrono)}).")
+        except Exception as e:
+            print(f"[erreur] Sources proposées par Albert : {e}")
     elif not args.hors_ligne:
         print("Synthèse Albert non faite : variable d'environnement ALBERT_API_KEY absente.")
     a_trier = cx.execute("SELECT COUNT(*) FROM a_trier").fetchone()[0]

@@ -122,6 +122,10 @@ Le site existe en français et en anglais : sélecteur de langue en haut de page
 - **E-mails** : synthèses, liens d'activation et de mot de passe sont envoyés dans la langue de chacun.
 - **Textes de l'interface** : `site/textes.js` (clé = texte français, valeur = traduction anglaise).
 
+## Nouvelles sources proposées par Albert
+
+Une fois par semaine (à la première collecte qui suit), MAP repère les 3 zones les moins couvertes par le fil des 30 derniers jours et demande à Albert des flux RSS de médias sérieux de ces régions, en français ou en anglais (`collecteur/sources_ia.py`). Albert n'a pas accès à internet et propose de mémoire : chaque adresse est donc **testée** (le flux répond, au moins 5 articles dont un de moins de 7 jours). Celles qui passent sont ajoutées **désactivées** (5 au plus par semaine), avec la pastille « proposée par Albert » et le résultat du test dans leurs notes. À un administrateur de vérifier le sérieux du média, sa langue et ses conditions d'utilisation, puis de l'activer dans l'onglet Sources ; une source supprimée n'est jamais reproposée (table `propositions_sources`).
+
 ## Carte par pays
 
 Au-dessus de la carte, « Zones | Pays » change l'affichage. En mode Pays, chaque pays est coloré selon son nombre d'informations (échelle logarithmique) ; un clic filtre le fil sur ce pays. Le pays d'un article vient de GDACS, de ReliefWeb ou du tri par Albert : sans clé Albert, seuls les articles de ces deux API sont situés (la part d'articles situés est indiquée sous la carte).
