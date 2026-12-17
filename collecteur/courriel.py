@@ -15,6 +15,7 @@ import logging
 import os
 import re
 import smtplib
+import sqlite3
 import ssl
 from email.message import EmailMessage
 from email.utils import make_msgid, parseaddr
@@ -92,15 +93,17 @@ def _erreur(e: Exception) -> str:
 
 
 def _journaliser(journal, type_: str, sujet: str, resultats: dict):
-    """Note chaque destinataire dans la table envois de la base journal (chemin). Ne bloque jamais l'envoi."""
+    """Note chaque destinataire dans la table envois. journal : connexion ouverte (à préférer : une seconde
+    connexion attendrait la fin d'une écriture en cours) ou chemin de la base. Ne bloque jamais l'envoi."""
     try:
         import base   # import tardif : courriel s'utilise aussi sans base
-        cx = base.ouvrir(journal, multi_thread=True)
+        cx = journal if isinstance(journal, sqlite3.Connection) else base.ouvrir(journal, multi_thread=True)
         try:
             for d, erreur in resultats.items():
                 base.noter_envoi(cx, d, type_, sujet, "echec" if erreur else "envoye", erreur)
         finally:
-            cx.close()
+            if cx is not journal:
+                cx.close()
     except Exception:   # noqa: BLE001 - le journal ne doit jamais empêcher un envoi
         log.exception("Journal des e-mails impossible à écrire")
 
@@ -109,7 +112,8 @@ def envoyer(destinataires, sujet: str, texte: str, html_: str = None, journal=No
     """Envoie un message à chaque destinataire (personne ne voit les autres adresses).
     Ne lève pas d'erreur : un échec est noté dans les journaux. Renvoie le nombre de messages envoyés.
     html_ : version mise en forme (voir gabarit()) ; le texte reste pour les messageries sans HTML.
-    journal : chemin de la base où noter chaque envoi (table envois, onglet Utilisateurs), type_ : sa catégorie."""
+    journal : connexion ou chemin de la base où noter chaque envoi (table envois, onglet Utilisateurs) ;
+    type_ : sa catégorie."""
     destinataires = list(destinataires)
     if not destinataires:
         return 0

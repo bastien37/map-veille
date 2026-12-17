@@ -246,7 +246,6 @@ def filtrer(texte: str, zones=None, themes=None):
 
 def _envoyer(cx, colonne: str, texte: str, sujet: str, pied: str) -> int:
     url = os.environ.get("MAP_URL", "http://localhost:8000").rstrip("/")
-    journal = cx.execute("PRAGMA database_list").fetchone()[2]   # fichier de la base : journal des envois
     type_ = "hebdo" if colonne == "recoit_hebdo" else "synthese"
     envoyes = 0
     for u in cx.execute(f"SELECT email, zones, themes FROM utilisateurs WHERE confirme = 1 AND {colonne} = 1"):
@@ -262,7 +261,7 @@ def _envoyer(cx, colonne: str, texte: str, sujet: str, pied: str) -> int:
         envoyes += courriel.envoyer([u["email"]], sujet,
                                     f"{partie}\n\n—\n{pied}{choix}\nFil complet et articles : {url}\n"
                                     f"Pour modifier ou arrêter ces e-mails : {url}, menu « Mon compte ».", html_,
-                                    journal=journal, type_=type_)
+                                    journal=cx, type_=type_)
     return envoyes
 
 

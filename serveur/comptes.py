@@ -502,7 +502,7 @@ def renvoyer_lien(utilisateur_id: int, _=Depends(administrateur), cx=Depends(con
         raise HTTPException(503, "Envoi d'e-mails non configuré (SMTP_HOST vide dans le .env).")
     message = _message_reinitialisation(cx, u) if u["confirme"] else _message_confirmation(cx, u)
     # envoi immédiat (pas en tâche de fond) : l'administrateur sait tout de suite si l'envoi a échoué
-    if not courriel.envoyer([u["email"]], *message, journal=chemin_base(),
+    if not courriel.envoyer([u["email"]], *message, journal=cx,
                             type_="mot_de_passe" if u["confirme"] else "activation"):
         raise HTTPException(502, "L'envoi a échoué : voir les journaux du site (réglages SMTP_* du .env).")
     return {"message": ("Lien pour choisir un mot de passe" if u["confirme"] else "Lien d'activation")
