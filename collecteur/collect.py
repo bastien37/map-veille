@@ -39,6 +39,7 @@ import feedparser
 
 import base   # stockage SQLite (collecteur/base.py)
 import synthese   # synthèse quotidienne par l'API Albert (collecteur/synthese.py)
+import traduction   # titres traduits en français / anglais (collecteur/traduction.py)
 import tri_ia   # zone, thème et pays proposés par Albert (collecteur/tri_ia.py)
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -334,6 +335,8 @@ def main(argv=None):
                 continue   # hors ligne : seules les sources qui ont une réponse enregistrée
             try:
                 lot = collecter_source(s, args.hors_ligne, ref)
+                for a in lot:
+                    a["langue"] = s["langue"]   # langue d'origine : celle de la source
                 bruts += lot
                 base.noter_source(cx, collecte, s["nom"], True, len(lot))
                 print(f"[ok]     {s['nom']} : {len(lot)} éléments")
@@ -353,6 +356,12 @@ def main(argv=None):
 
     publies = cx.execute("SELECT COUNT(*) FROM fil WHERE date_pub >= ?",
                          ((MAINTENANT - base.DUREE_FIL).isoformat(),)).fetchone()[0]
+    # Traduction des titres dans l'autre langue du site (MyMemory) ; ce qui reste attend la collecte suivante
+    if not args.hors_ligne:
+        chrono = time.monotonic()
+        traduits, reste = traduction.traduire_titres(cx)
+        print(f"Traduction : {traduits} titres traduits" + (f", {reste} reportés à la prochaine collecte" if reste else "")
+              + f" ({duree(chrono)}).")
     # 5. Albert : pays des nouveaux articles, propositions pour les articles à trier, puis synthèses
     if os.environ.get("ALBERT_API_KEY") and not args.hors_ligne:
         try:

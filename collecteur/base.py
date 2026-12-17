@@ -35,11 +35,12 @@ THEMES = {
     "cli": "Climat et catastrophes naturelles",
 }
 
-VERSION_SCHEMA = 10  # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
+VERSION_SCHEMA = 11  # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
                      # v6 : comptes utilisateurs (utilisateurs, adresses_autorisees, sessions, jetons, visites) ;
                      # v7 : syntheses_hebdo, préférences d'e-mail, pays et propositions de tri par Albert ;
                      # v8 : sources internationales en anglais (SOURCES_V8) ; v9 : utilisateurs.tuto_vu ;
-                     # v10 : envois (journal des e-mails envoyés)
+                     # v10 : envois (journal des e-mails envoyés) ;
+                     # v11 : langues (sources.langue, articles.langue/titre_trad, syntheses.texte_en, utilisateurs.langue)
 
 TYPES_SOURCES = {
     "rss": "Flux RSS / Atom",
@@ -47,6 +48,13 @@ TYPES_SOURCES = {
     "reliefweb": "API ReliefWeb (rapports humanitaires)",
 }
 NIVEAUX_GDACS = ("green", "orange", "red")
+LANGUES = {"fr": "français", "en": "anglais"}   # langues du site ; chaque titre est traduit dans l'autre
+# noms des zones et thèmes en anglais (interface, synthèse traduite, e-mails)
+ZONES_EN = {"eur": "Europe", "rus": "Russia and Eastern Europe", "mena": "Middle East and North Africa",
+            "afr": "Sub-Saharan Africa", "asi": "Asia and Indo-Pacific", "ame": "Americas"}
+THEMES_EN = {"def": "Conflicts and defence", "dip": "Diplomacy and international relations",
+             "eco": "Economy and energy", "tec": "Science, technology and space",
+             "cli": "Climate and natural disasters"}
 
 # Sources installées à la création de la base (ou à la migration vers v3).
 # Ensuite, la liste se gère uniquement depuis l'administration (onglet Sources).
@@ -57,20 +65,20 @@ SOURCES_INITIALES = [
     {"nom": "franceinfo", "type": "rss", "url": "https://www.francetvinfo.fr/monde.rss", "actif": True},
     {"nom": "Courrier international", "type": "rss",
      "url": "https://www.courrierinternational.com/feed/all/rss.xml", "actif": False},
-    {"nom": "GDACS (ONU / Commission européenne)", "type": "gdacs", "actif": True,
+    {"nom": "GDACS (ONU / Commission européenne)", "type": "gdacs", "actif": True, "langue": "en",
      "parametres": {"niveaux": ["orange", "red"], "jours": 7}, "fichier_test": "tests/gdacs.json",
      "notes": "Alertes de catastrophes naturelles. Citer « Global Disaster Alert and Coordination System, GDACS »."},
-    {"nom": "ReliefWeb (OCHA)", "type": "reliefweb", "actif": False,
+    {"nom": "ReliefWeb (OCHA)", "type": "reliefweb", "actif": False, "langue": "en",
      "parametres": {"theme_defaut": "dip"}, "fichier_test": "tests/reliefweb.json",
      "notes": "Nécessite un appname approuvé par ReliefWeb, dans la variable d'environnement RELIEFWEB_APPNAME."},
 ]
 # v8 : médias internationaux en anglais, ajoutés une seule fois aux bases existantes
 SOURCES_V8 = [
-    {"nom": "BBC News (World)", "type": "rss", "url": "https://feeds.bbci.co.uk/news/world/rss.xml", "actif": True,
+    {"nom": "BBC News (World)", "type": "rss", "url": "https://feeds.bbci.co.uk/news/world/rss.xml", "actif": True, "langue": "en",
      "notes": "En anglais. Flux officiel « World »."},
-    {"nom": "Al Jazeera English", "type": "rss", "url": "https://www.aljazeera.com/xml/rss/all.xml", "actif": True,
+    {"nom": "Al Jazeera English", "type": "rss", "url": "https://www.aljazeera.com/xml/rss/all.xml", "actif": True, "langue": "en",
      "notes": "En anglais. Flux unique (pas de flux par rubrique) : le sport et la culture restent « à trier »."},
-    {"nom": "Deutsche Welle (World)", "type": "rss", "url": "https://rss.dw.com/rdf/rss-en-world", "actif": True,
+    {"nom": "Deutsche Welle (World)", "type": "rss", "url": "https://rss.dw.com/rdf/rss-en-world", "actif": True, "langue": "en",
      "notes": "En anglais. Flux « World » de la DW."},
 ]
 SOURCES_INITIALES = SOURCES_INITIALES + SOURCES_V8
@@ -212,7 +220,14 @@ COLONNES_V7 = [
     ("utilisateurs", "recoit_hebdo", "INTEGER NOT NULL DEFAULT 0"),
     ("utilisateurs", "zones", "TEXT NOT NULL DEFAULT ''"),     # codes séparés par des virgules ; vide = toutes
     ("utilisateurs", "themes", "TEXT NOT NULL DEFAULT ''"),
-    ("utilisateurs", "tuto_vu", "BOOLEAN NOT NULL DEFAULT FALSE CHECK (tuto_vu IN (FALSE, TRUE))"),   # v9 : tutoriel de première connexion vu (ou passé)
+    ("utilisateurs", "tuto_vu", "BOOLEAN NOT NULL DEFAULT FALSE CHECK (tuto_vu IN (FALSE, TRUE))"),
+    # v11 : langues. titre_trad : titre dans l'autre langue ; NULL = à traduire, '' = pas de traduction prévue
+    ("sources", "langue", "TEXT NOT NULL DEFAULT 'fr' CHECK (langue IN ('fr', 'en'))"),
+    ("articles", "langue", "TEXT NOT NULL DEFAULT 'fr' CHECK (langue IN ('fr', 'en'))"),
+    ("articles", "titre_trad", "TEXT"),
+    ("syntheses", "texte_en", "TEXT"),             # synthèse traduite en anglais par Albert
+    ("syntheses_hebdo", "texte_en", "TEXT"),
+    ("utilisateurs", "langue", "TEXT CHECK (langue IN ('fr', 'en'))"),   # NULL = langue du navigateur   # v9 : tutoriel de première connexion vu (ou passé)
 ]
 
 ATTENTE_VERROU = 30   # secondes d'attente si un autre programme écrit dans la base
@@ -258,6 +273,12 @@ def ouvrir(chemin=BASE, multi_thread: bool = False) -> sqlite3.Connection:
                 for s in SOURCES_V8:
                     if not cx.execute("SELECT 1 FROM sources WHERE nom = ?", (s["nom"],)).fetchone():
                         _inserer_source(cx, s)
+            if version_avant and version_avant < 11:   # une seule fois, sur une base existante
+                anglaises = [s["nom"] for s in SOURCES_INITIALES if s.get("langue") == "en"]
+                cx.executemany("UPDATE sources SET langue = 'en' WHERE nom = ?", [(n,) for n in anglaises])
+                cx.execute("UPDATE articles SET langue = COALESCE((SELECT s.langue FROM sources s "
+                           "WHERE s.nom = articles.source), 'fr')")
+                cx.execute("UPDATE articles SET titre_trad = '' WHERE titre_trad IS NULL")   # anciens : pas traduits
             cx.executemany("INSERT OR REPLACE INTO zones VALUES (?, ?)", ZONES.items())
             cx.executemany("INSERT OR REPLACE INTO themes VALUES (?, ?)", THEMES.items())
             cx.execute(f"PRAGMA user_version = {VERSION_SCHEMA}")
@@ -366,10 +387,11 @@ def enregistrer(cx, a: dict, titre_norm: str, maintenant: datetime, collecte_id:
 
     cx.execute(
         """INSERT INTO articles (lien, titre, titre_norm, source, date_pub, zone, theme,
-                                 ajout, maj, collecte_id, pays)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                 ajout, maj, collecte_id, pays, langue)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (a["lien"], a["titre"], titre_norm, a["source"], (a["date"] or maintenant).isoformat(),
-         a["zone"], a["theme"], maintenant.isoformat(), maintenant.isoformat(), collecte_id, a.get("pays")))
+         a["zone"], a["theme"], maintenant.isoformat(), maintenant.isoformat(), collecte_id, a.get("pays"),
+         a.get("langue") or "fr"))
     return "nouveau"
 
 
@@ -455,18 +477,21 @@ def valider_source(d: dict) -> dict:
             raise ValueError(f"Thème par défaut inconnu : {theme}.")
         parametres = {"theme_defaut": theme}
     notes = (d.get("notes") or "").strip()[:1000] or None
+    langue = d.get("langue") or "fr"
+    if langue not in LANGUES:
+        raise ValueError(f"Langue inconnue : {langue}. Langues possibles : {', '.join(LANGUES)}.")
     return {"nom": nom, "type": type_, "url": url, "actif": bool(d.get("actif", True)),
-            "parametres": parametres, "notes": notes, "fichier_test": d.get("fichier_test")}
+            "parametres": parametres, "notes": notes, "fichier_test": d.get("fichier_test"), "langue": langue}
 
 
 def _inserer_source(cx, s: dict) -> int:
     maintenant = maintenant_utc().isoformat()
     cur = cx.execute(
-        """INSERT INTO sources (nom, type, url, actif, parametres, fichier_test, notes, ajout, maj)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        """INSERT INTO sources (nom, type, url, actif, parametres, fichier_test, notes, ajout, maj, langue)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (s["nom"], s["type"], s.get("url"), int(bool(s.get("actif", True))),
          json.dumps(s.get("parametres") or {}, ensure_ascii=False), s.get("fichier_test"),
-         s.get("notes"), maintenant, maintenant))
+         s.get("notes"), maintenant, maintenant, s.get("langue") or "fr"))
     return cur.lastrowid
 
 
@@ -489,7 +514,8 @@ def lire_source(cx, source_id: int):
 
 def config_collecte(s: dict) -> dict:
     """Forme attendue par les connecteurs du collecteur (type, nom, url, fichier_test, paramètres)."""
-    conf = {"type": s["type"], "nom": s["nom"], "url": s.get("url"), "fichier_test": s.get("fichier_test")}
+    conf = {"type": s["type"], "nom": s["nom"], "url": s.get("url"), "fichier_test": s.get("fichier_test"),
+            "langue": s.get("langue") or "fr"}
     p = s.get("parametres") or {}
     if s["type"] == "gdacs":
         conf["niveaux"] = ";".join(p.get("niveaux") or ["orange", "red"])
@@ -517,10 +543,11 @@ def modifier_source(cx, source_id: int, d: dict) -> dict:
     s = valider_source({**ancienne, **d, "parametres": {**ancienne["parametres"], **(d.get("parametres") or {})}})
     try:
         cx.execute(
-            """UPDATE sources SET nom = ?, type = ?, url = ?, actif = ?, parametres = ?, notes = ?, maj = ?
+            """UPDATE sources SET nom = ?, type = ?, url = ?, actif = ?, parametres = ?, notes = ?, maj = ?,
+                                  langue = ?
                WHERE id = ?""",
             (s["nom"], s["type"], s["url"], int(s["actif"]), json.dumps(s["parametres"], ensure_ascii=False),
-             s["notes"], maintenant_utc().isoformat(), source_id))
+             s["notes"], maintenant_utc().isoformat(), s["langue"], source_id))
     except sqlite3.IntegrityError:
         cx.rollback()
         raise ValueError(f"Une source s'appelle déjà « {s['nom']} ».") from None

@@ -33,7 +33,8 @@ for (const f of tous) {
   if (!iso) continue;   // territoires sans code (Chypre du Nord, Somaliland…)
   const d = chemin(f); if (!d) continue;
   const c = chemin.centroid(f).map(v => Math.round(v));
-  sortieJson.pays[iso] = { nom: nomsFr[iso] || p?.translations?.fra?.common || f.properties.name, d, centre: c };
+  sortieJson.pays[iso] = { nom: nomsFr[iso] || p?.translations?.fra?.common || f.properties.name,
+                           nom_en: p?.name?.common || f.properties.name, d, centre: c };
 }
 fs.writeFileSync(sortie, JSON.stringify(sortieJson));
 console.error(Object.keys(sortieJson.pays).length, "pays,", (fs.statSync(sortie).size / 1024).toFixed(0), "ko");

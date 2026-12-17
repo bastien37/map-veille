@@ -41,7 +41,7 @@
           </div>
           <div class="fr-header__service">
             <a href="./" title="Accueil – MAP"><p class="fr-header__service-title">MAP</p></a>
-            <p class="fr-header__service-tagline">Monitoring de l'Actualité Planétaire</p>
+            <p class="fr-header__service-tagline" lang="fr">Monitoring de l'Actualité Planétaire</p>
           </div>
         </div>
         <div class="fr-header__tools">
@@ -49,6 +49,17 @@
             <ul class="fr-btns-group">
               <li><button class="fr-btn fr-btn--display" aria-controls="fr-theme-modal" data-fr-opened="false">Paramètres d'affichage</button></li>
             </ul>
+            <div class="fr-translate fr-nav">
+              <div class="fr-nav__item">
+                <button class="fr-translate__btn fr-btn fr-btn--tertiary" aria-controls="menu-langue" aria-expanded="false" title="Sélectionner une langue" type="button">FR<span class="fr-hidden-lg">&nbsp;- Français</span></button>
+                <div class="fr-collapse fr-translate__menu fr-menu" id="menu-langue">
+                  <ul class="fr-menu__list">
+                    <li><a class="fr-translate__language fr-nav__link" hreflang="fr" lang="fr" href="?langue=fr">FR - Français</a></li>
+                    <li><a class="fr-translate__language fr-nav__link" hreflang="en" lang="en" href="?langue=en">EN - English</a></li>
+                  </ul>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -97,7 +108,7 @@
           <li><button class="fr-btn" type="submit">Créer mon compte</button></li>
           <li><button class="fr-btn fr-btn--tertiary-no-outline" type="button" data-mode="connexion">J'ai déjà un compte</button></li>
         </ul>
-        <p class="fr-text--xs fr-mb-0">Un e-mail de confirmation vous sera envoyé : votre compte sera actif après avoir ouvert le lien.
+        <p class="fr-text--xs fr-mb-0" data-t="inscription-note">Un e-mail de confirmation vous sera envoyé : votre compte sera actif après avoir ouvert le lien.
           Votre adresse sert uniquement à vous connecter et à vous envoyer les synthèses que vous demandez :
           <a href="mentions#donnees">données personnelles</a>.</p>
       </form>
@@ -135,7 +146,7 @@
         </a>
       </div>
       <div class="fr-footer__content">
-        <p class="fr-footer__content-desc">Sources : <span id="srcs">…</span>. Seuls le titre, la source, la date et le lien de chaque article sont repris ; l'article complet s'ouvre sur le site du média.</p>
+        <p class="fr-footer__content-desc" data-t="pied-sources">Sources : <span id="srcs">…</span>. Seuls le titre, la source, la date et le lien de chaque article sont repris ; l'article complet s'ouvre sur le site du média.</p>
         <ul class="fr-footer__content-list">
           <li class="fr-footer__content-item"><a class="fr-footer__content-link" href="docs">Documentation de l'API</a></li>
           <li class="fr-footer__content-item"><a class="fr-footer__content-link" href="admin">Administration</a></li>
@@ -220,6 +231,7 @@
   </div>
 </dialog>
 
+<script src="textes.js"></script>
 <script type="module" src="dsfr/dsfr.module.min.js"></script>
 <script nomodule src="dsfr/dsfr.nomodule.min.js"></script>
 <script>
@@ -238,7 +250,7 @@ function alerte(texte,type="error"){
 async function envoyer(chemin,corps){
   const r=await fetch("api/compte/"+chemin,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corps)});
   let d={}; try{d=await r.json()}catch{}
-  if(!r.ok){const m=Array.isArray(d.detail)?"Vérifiez les champs saisis.":(d.detail||"Erreur "+r.status);throw new Error(m)}
+  if(!r.ok){const m=Array.isArray(d.detail)?T("Vérifiez les champs saisis."):(d.detail?T(d.detail):T("Erreur {n}",{n:r.status}));throw new Error(m)}
   return d;
 }
 function formulaire(id,action){
@@ -250,13 +262,15 @@ function formulaire(id,action){
 document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{$("#alerte").hidden=true;mode(b.dataset.mode)}));
 
 formulaire("#f-connexion",async d=>{await envoyer("connexion",d); location.href=suite});
-formulaire("#f-inscription",async d=>{const r=await envoyer("inscription",d); mode("connexion"); alerte(r.message,"success")});
-formulaire("#f-oubli",async d=>{const r=await envoyer("oubli",d); mode("connexion"); alerte(r.message,"info")});
+formulaire("#f-inscription",async d=>{await envoyer("inscription",{...d,langue:LANGUE}); mode("connexion");
+  alerte(T("Un e-mail de confirmation a été envoyé à {email}. Ouvrez le lien qu'il contient pour activer votre compte.",{email:d.email.trim().toLowerCase()}),"success")});
+formulaire("#f-oubli",async d=>{await envoyer("oubli",d); mode("connexion");
+  alerte(T("Si un compte existe pour {email}, un e-mail avec un lien vient de lui être envoyé.",{email:d.email.trim().toLowerCase()}),"info")});
 formulaire("#f-reinit",async d=>{await envoyer("reinitialiser",{...d,jeton:params.get("jeton")}); location.href="/"});
 
 if(params.get("jeton")) mode("reinit");
-if(params.get("erreur")==="lien") alerte("Ce lien a expiré. Connectez-vous : si votre compte n'est pas encore activé, un nouveau lien vous sera envoyé.");
-if(params.get("confirme")) alerte("Votre adresse est confirmée : connectez-vous avec votre mot de passe.","success");
+if(params.get("erreur")==="lien") alerte(T("Ce lien a expiré. Connectez-vous : si votre compte n'est pas encore activé, un nouveau lien vous sera envoyé."));
+if(params.get("confirme")) alerte(T("Votre adresse est confirmée : connectez-vous avec votre mot de passe."),"success");
 </script>
 </body>
 </html>

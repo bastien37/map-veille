@@ -21,7 +21,7 @@ from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import base
 import courriel
@@ -250,6 +250,7 @@ def page_mentions():
 class Identifiants(BaseModel):
     email: str
     mot_de_passe: str
+    langue: Optional[str] = Field(None, pattern="^(fr|en)$")   # inscription : langue de la page, pour les e-mails
 
 
 class Adresse(BaseModel):
@@ -261,30 +262,53 @@ class Reinitialisation(BaseModel):
     mot_de_passe: str
 
 
+MESSAGES = {   # e-mails de compte, dans la langue choisie par la personne (utilisateurs.langue)
+    "fr": {
+        "confirmation": ("MAP – Confirmez votre adresse", "Confirmez votre adresse",
+                         "Bonjour,\n\nPour activer votre compte MAP, ouvrez ce lien (valable 24 h) :\n{lien}\n\n"
+                         "Si vous n'avez pas demandé de compte, ignorez ce message.",
+                         "<p>Bonjour,</p><p>Pour activer votre compte MAP, confirmez votre adresse. "
+                         "Le lien est valable 24 heures.</p>", "Activer mon compte",
+                         "Si vous n'avez pas demandé de compte, ignorez ce message : aucun compte ne sera activé."),
+        "reinitialisation": ("MAP – Nouveau mot de passe", "Choisir un nouveau mot de passe",
+                             "Bonjour,\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable 1 h) :\n{lien}\n\n"
+                             "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.",
+                             "<p>Bonjour,</p><p>Un lien pour choisir votre mot de passe MAP vous a été envoyé. "
+                             "Il est valable 1 heure.</p>", "Choisir un nouveau mot de passe",
+                             "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas."),
+    },
+    "en": {
+        "confirmation": ("MAP – Confirm your email address", "Confirm your email address",
+                         "Hello,\n\nTo activate your MAP account, open this link (valid for 24 hours):\n{lien}\n\n"
+                         "If you did not ask for an account, ignore this message.",
+                         "<p>Hello,</p><p>To activate your MAP account, please confirm your email address. "
+                         "The link is valid for 24 hours.</p>", "Activate my account",
+                         "If you did not ask for an account, ignore this message: no account will be activated."),
+        "reinitialisation": ("MAP – New password", "Choose a new password",
+                             "Hello,\n\nTo choose a new password, open this link (valid for 1 hour):\n{lien}\n\n"
+                             "If you did not ask for anything, ignore this message: your password stays the same.",
+                             "<p>Hello,</p><p>Here is a link to choose your MAP password. "
+                             "It is valid for 1 hour.</p>", "Choose a new password",
+                             "If you did not ask for anything, ignore this message: your password stays the same."),
+    },
+}
+
+
+def _message(type_: str, u, lien: str):
+    """(sujet, texte, html) d'un e-mail de compte, dans la langue de la personne."""
+    langue = u["langue"] if u["langue"] in MESSAGES else "fr"
+    sujet, titre, texte, corps, bouton, pied = MESSAGES[langue][type_]
+    return sujet, texte.format(lien=lien), courriel.gabarit(titre, corps, (bouton, lien), pied, langue=langue)
+
+
 def _message_confirmation(cx, u):
     """(sujet, texte, html) du message avec le lien d'activation du compte."""
-    lien = f"{url_site()}/api/compte/confirmer?jeton={creer_jeton(cx, u['id'], 'confirmation')}"
-    return ("MAP – Confirmez votre adresse",
-            f"Bonjour,\n\nPour activer votre compte MAP, ouvrez ce lien (valable 24 h) :\n{lien}\n\n"
-            "Si vous n'avez pas demandé de compte, ignorez ce message.",
-            courriel.gabarit("Confirmez votre adresse",
-                             "<p>Bonjour,</p><p>Pour activer votre compte MAP, confirmez votre adresse. "
-                             "Le lien est valable 24 heures.</p>",
-                             ("Activer mon compte", lien),
-                             "Si vous n'avez pas demandé de compte, ignorez ce message : aucun compte ne sera activé."))
+    return _message("confirmation", u, f"{url_site()}/api/compte/confirmer?jeton={creer_jeton(cx, u['id'], 'confirmation')}")
 
 
 def _message_reinitialisation(cx, u):
     """(sujet, texte, html) du message avec le lien pour choisir un nouveau mot de passe."""
-    lien = f"{url_site()}/connexion?jeton={creer_jeton(cx, u['id'], 'reinitialisation')}"
-    return ("MAP – Nouveau mot de passe",
-            f"Bonjour,\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable 1 h) :\n{lien}\n\n"
-            "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.",
-            courriel.gabarit("Choisir un nouveau mot de passe",
-                             "<p>Bonjour,</p><p>Un lien pour choisir votre mot de passe MAP vous a été envoyé. "
-                             "Il est valable 1 heure.</p>",
-                             ("Choisir un nouveau mot de passe", lien),
-                             "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas."))
+    return _message("reinitialisation", u, f"{url_site()}/connexion?jeton={creer_jeton(cx, u['id'], 'reinitialisation')}")
 
 
 def _envoyer_confirmation(cx, u, taches: BackgroundTasks):
@@ -308,10 +332,11 @@ def inscription(saisie: Identifiants, taches: BackgroundTasks, cx=Depends(connex
     if u and u["confirme"]:
         return message   # même réponse : ne révèle pas qui a déjà un compte
     if u:
-        cx.execute("UPDATE utilisateurs SET mdp_hash = ? WHERE id = ?", (hacher_mdp(saisie.mot_de_passe), u["id"]))
+        cx.execute("UPDATE utilisateurs SET mdp_hash = ?, langue = COALESCE(?, langue) WHERE id = ?",
+                   (hacher_mdp(saisie.mot_de_passe), saisie.langue, u["id"]))
     else:
-        cx.execute("INSERT INTO utilisateurs (email, mdp_hash, cree) VALUES (?, ?, ?)",
-                   (email, hacher_mdp(saisie.mot_de_passe), _iso()))
+        cx.execute("INSERT INTO utilisateurs (email, mdp_hash, cree, langue) VALUES (?, ?, ?, ?)",
+                   (email, hacher_mdp(saisie.mot_de_passe), _iso(), saisie.langue))
     cx.commit()
     _envoyer_confirmation(cx, cx.execute("SELECT * FROM utilisateurs WHERE email = ?", (email,)).fetchone(), taches)
     return message
@@ -392,13 +417,14 @@ class Preferences(BaseModel):
     zones: Optional[list[str]] = None      # codes ; liste vide = toutes
     themes: Optional[list[str]] = None
     tuto_vu: Optional[bool] = None
+    langue: Optional[str] = Field(None, pattern="^(fr|en)$")
 
 
 def _compte(u) -> dict:
     return {"email": u["email"], "admin": est_admin(u), "recoit_synthese": bool(u["recoit_synthese"]),
             "recoit_hebdo": bool(u["recoit_hebdo"]),
             "zones": [z for z in u["zones"].split(",") if z], "themes": [t for t in u["themes"].split(",") if t],
-            "tuto_vu": bool(u["tuto_vu"])}
+            "tuto_vu": bool(u["tuto_vu"]), "langue": u["langue"]}
 
 
 @routeur.get("/api/compte", tags=["compte"], summary="Utilisateur connecté (compte aussi la visite)")
@@ -417,7 +443,7 @@ def preferences(p: Preferences, u=Depends(utilisateur), cx=Depends(connexion_ecr
                "recoit_hebdo": None if p.recoit_hebdo is None else int(p.recoit_hebdo),
                "zones": None if p.zones is None else ",".join(p.zones),
                "themes": None if p.themes is None else ",".join(p.themes),
-               "tuto_vu": None if p.tuto_vu is None else int(p.tuto_vu)}
+               "tuto_vu": None if p.tuto_vu is None else int(p.tuto_vu), "langue": p.langue}
     for colonne, v in valeurs.items():   # noms de colonnes fixes ci-dessus, jamais issus de la requête
         if v is not None:
             cx.execute(f"UPDATE utilisateurs SET {colonne} = ? WHERE id = ?", (v, u["id"]))

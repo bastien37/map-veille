@@ -42,8 +42,10 @@ def faux_albert(appels, monkeypatch):
         return {"data": [{"id": "embed", "type": "text-embeddings-inference"},
                          {"id": "modele-chat", "type": "text-generation"}]}
 
-    def discuter(cle, donnees):
+    def discuter(cle, donnees, duree_max=480):
         appels.append(("chat/completions", donnees))
+        if donnees["messages"][0]["content"].startswith("Translate"):
+            return "Key points.\n## Asia\n- A fact."
         return "À retenir.\n## Asie\n- Un fait."
     monkeypatch.setattr(synthese, "appeler", appeler)
     monkeypatch.setattr(synthese, "discuter", discuter)
@@ -82,13 +84,19 @@ def test_generer_puis_ignorer_si_fil_inchange(base_test, monkeypatch):
     assert [j for j, _ in faits] == [jour]   # pas d'appel pour un jour sans article
     ligne = cx.execute("SELECT * FROM syntheses WHERE jour = ?", (jour,)).fetchone()
     assert ligne["modele"] == "modele-chat" and ligne["texte"].startswith("À retenir")
-    envoye = appels[-1][1]["messages"][1]["content"]
+    assert ligne["texte_en"].startswith("Key points")   # traduite par Albert juste après
+    assert appels[-1][1]["messages"][1]["content"] == ligne["texte"]
+    envoye = appels[-2][1]["messages"][1]["content"]
     assert "[Asie et Indo-Pacifique | Conflits et défense] Titre 0 (Test)" in envoye
     assert ligne["nb_articles"] == 2 and "Titre 2" not in envoye   # seuls les nouveaux articles
 
     n = len(appels)
     assert synthese.generer(cx, maintenant, cle="x", jours=[jour]) == []   # fil inchangé : pas d'appel
     assert len(appels) == n
+    cx.execute("UPDATE syntheses SET texte_en = NULL")   # traduction ratée : retentée seule à la collecte suivante
+    assert synthese.generer(cx, maintenant, cle="x", jours=[jour]) == []
+    assert [c for c, _ in appels[n:]] == ["models", "chat/completions"]   # choix du modèle, puis traduction seule
+    assert cx.execute("SELECT texte_en FROM syntheses").fetchone()[0]
     assert synthese.generer(cx, maintenant, cle="x", jours=[jour], forcer=True)
     cx.close()
 
@@ -100,7 +108,7 @@ def test_route_resume(base_test, monkeypatch):
     assert client.get("/api/resume").json() == {"jours": [], "semaines": [], "synthese": None}
 
     cx = base.ouvrir(base_test)
-    cx.execute("INSERT INTO syntheses VALUES ('2026-12-03', 'Texte', 'm', 4, '2026-12-03T06:15:00+00:00')")
+    cx.execute("INSERT INTO syntheses (jour, texte, modele, nb_articles, cree) VALUES ('2026-12-03', 'Texte', 'm', 4, '2026-12-03T06:15:00+00:00')")
     cx.commit()
     cx.close()
     r = client.get("/api/resume").json()
@@ -141,13 +149,13 @@ def test_diffusion_personnalisee_et_hebdo(base_test, monkeypatch):
     monkeypatch.setattr(courriel, "envoyer", lambda d, s, t, h=None, **_: envoyes.append((d[0], s, t)) or 1)
     faux = []
     faux_albert(faux, monkeypatch)
-    monkeypatch.setattr(synthese, "discuter", lambda cle, d: TEXTE)
+    monkeypatch.setattr(synthese, "discuter", lambda cle, d, duree_max=480: TEXTE)
     cx = base.ouvrir(base_test)
     for email, quot, hebdo, zones in (("tout@ecole.test", 1, 1, ""), ("asie@ecole.test", 1, 0, "asi"),
                                       ("afrique@ecole.test", 1, 0, "afr"), ("non@ecole.test", 0, 0, "")):
         cx.execute("INSERT INTO utilisateurs (email, mdp_hash, confirme, recoit_synthese, recoit_hebdo, zones, cree) "
                    "VALUES (?, 'x', 1, ?, ?, ?, '')", (email, quot, hebdo, zones))
-    cx.execute("INSERT INTO syntheses VALUES (?, ?, 'm', 2, '')", (JOUR, TEXTE))
+    cx.execute("INSERT INTO syntheses (jour, texte, modele, nb_articles, cree) VALUES (?, ?, 'm', 2, '')", (JOUR, TEXTE))
     cx.commit()
     assert synthese.diffuser(cx, JOUR) == 2   # « afrique » : rien sur sa zone, pas d'e-mail
     assert [tuple(r) for r in cx.execute("SELECT email, type, statut FROM envois")] == [

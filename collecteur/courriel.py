@@ -26,20 +26,21 @@ LOGO = Path(__file__).resolve().parent.parent / "site" / "logo-eae.png"
 BLEU, TEXTE, GRIS = "#000091", "#161616", "#666666"   # couleurs du DSFR
 
 
-def gabarit(titre: str, contenu: str, bouton: tuple = None, pied: str = "") -> str:
+def gabarit(titre: str, contenu: str, bouton: tuple = None, pied: str = "", langue: str = "fr") -> str:
     """Mise en page HTML commune des e-mails (tableaux et styles en ligne : seules formes bien rendues
     par les messageries). contenu : HTML déjà échappé ; bouton : (texte, lien)."""
     lien_bouton = (f'<p style="margin:28px 0 8px"><a href="{html.escape(bouton[1])}" style="background:{BLEU};color:#ffffff;'
                    f'text-decoration:none;padding:12px 22px;font-weight:bold;display:inline-block">{html.escape(bouton[0])}</a></p>'
                    if bouton else "")
-    return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+    alt = "French Air and Space Academy" if langue == "en" else "École de l'air et de l'espace"
+    return f"""<!doctype html><html lang="{langue}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>{html.escape(titre)}</title></head>
 <body style="margin:0;padding:0;background:#f6f6f6;font-family:Arial,Helvetica,sans-serif;color:{TEXTE}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f6f6"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-top:4px solid {BLEU}">
 <tr><td style="padding:20px 28px;border-bottom:1px solid #dddddd">
   <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-    <td style="padding-right:16px"><img src="cid:logo-eae" width="130" alt="École de l'air et de l'espace" style="display:block;border:0"></td>
+    <td style="padding-right:16px"><img src="cid:logo-eae" width="130" alt="{alt}" style="display:block;border:0"></td>
     <td style="font-size:20px;font-weight:bold;color:{TEXTE}">MAP<br><span style="font-size:13px;font-weight:normal;color:{GRIS}">Monitoring de l'Actualité Planétaire</span></td>
   </tr></table>
 </td></tr>

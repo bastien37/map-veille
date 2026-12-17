@@ -582,7 +582,7 @@ function resumeParametres(s){
 function carteSource(s){
   return `<div class="src${s.actif?"":" inactive"}" data-id="${s.id}">
     <div style="min-width:0">
-      <h3><span class="nom">${esc(s.nom)}</span><span class="pastille p-type">${esc(REF_SOURCES.types[s.type]||s.type)}</span>${s.actif?"":'<span class="pastille p-off">désactivée</span>'}</h3>
+      <h3><span class="nom">${esc(s.nom)}</span><span class="pastille p-type">${esc(REF_SOURCES.types[s.type]||s.type)}</span><span class="pastille p-type">${s.langue==="en"?"anglais":"français"}</span>${s.actif?"":'<span class="pastille p-off">désactivée</span>'}</h3>
       <div class="url">${resumeParametres(s)}</div>
       ${s.notes?`<p class="notes">${esc(s.notes)}</p>`:""}
       ${etatSource(s)}
@@ -599,6 +599,7 @@ function fiche(s){
     <h3 class="large" style="margin:0;font-size:1rem">${s?"Modifier « "+esc(s.nom)+" »":"Nouvelle source"}</h3>
     <label class="champ">Nom affiché sous les articles<input type="text" id="s-nom" required maxlength="80" value="${esc(s?.nom||"")}"></label>
     <label class="champ">Type<select id="s-type">${Object.entries(REF_SOURCES.types).map(([k,v])=>`<option value="${k}"${k===type?" selected":""}>${esc(v)}</option>`).join("")}</select></label>
+    <label class="champ">Langue des articles<select id="s-langue"><option value="fr"${s?.langue==="en"?"":" selected"}>Français</option><option value="en"${s?.langue==="en"?" selected":""}>Anglais</option></select></label>
     <label class="champ large" data-pour="rss">Adresse du flux RSS<input type="url" id="s-url" placeholder="https://www.exemple.fr/rss.xml" value="${esc(s?.url||"")}"></label>
     <div class="champ" data-pour="gdacs">Niveaux d'alerte<div class="cases">${REF_SOURCES.niveaux_gdacs.map(n=>`<label><input type="checkbox" name="niveau" value="${n}"${niveaux.includes(n)?" checked":""}> ${NIVEAUX_FR[n]||n}</label>`).join("")}</div></div>
     <label class="champ" data-pour="gdacs">Période (jours)<input type="number" id="s-jours" min="1" max="30" value="${p.jours||7}"></label>
@@ -623,7 +624,7 @@ function saisie(){
   const type=$("#s-type").value, parametres={};
   if(type==="gdacs"){parametres.niveaux=[...document.querySelectorAll('#f-source [name=niveau]:checked')].map(c=>c.value);parametres.jours=+$("#s-jours").value}
   if(type==="reliefweb")parametres.theme_defaut=$("#s-theme").value;
-  return {nom:$("#s-nom").value.trim(),type,url:type==="rss"?$("#s-url").value.trim():null,actif:$("#s-actif").checked,parametres,notes:$("#s-notes").value.trim()};
+  return {nom:$("#s-nom").value.trim(),type,url:type==="rss"?$("#s-url").value.trim():null,actif:$("#s-actif").checked,parametres,notes:$("#s-notes").value.trim(),langue:$("#s-langue").value};
 }
 async function testerSource(){
   const b=$("#s-tester"), zone=$("#s-apercu");

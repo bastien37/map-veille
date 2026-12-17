@@ -165,6 +165,7 @@ class SourceSaisie(BaseModel):
     actif: Optional[bool] = None
     parametres: Optional[dict] = None
     notes: Optional[str] = None
+    langue: Optional[str] = None
 
 
 def _avec_statistiques(cx, sources: list) -> list:

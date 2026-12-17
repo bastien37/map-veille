@@ -68,7 +68,8 @@ def test_inscription_confirmation_connexion(chemin, boite):
     assert c.get("/api/compte/confirmer?jeton=faux", follow_redirects=False).headers["location"] == "/connexion?erreur=lien"
     assert c.post("/api/compte/connexion", json={"email": "eleve@ecole.test", "mot_de_passe": MDP}).status_code == 200
     assert c.get("/api/compte").json() == {"email": "eleve@ecole.test", "admin": False, "recoit_synthese": False,
-                                          "recoit_hebdo": False, "zones": [], "themes": [], "tuto_vu": False}
+                                          "recoit_hebdo": False, "zones": [], "themes": [], "tuto_vu": False,
+                                          "langue": None}
 
 
 def test_adresses_refusees_et_autorisees_par_un_admin(chemin, boite):
@@ -132,7 +133,7 @@ def test_synthese_envoyee_aux_abonnes(chemin, boite):
     for email, abonne in (("a@ecole.test", 1), ("b@ecole.test", 0), ("c@ecole.test", 1)):
         cx.execute("INSERT INTO utilisateurs (email, mdp_hash, confirme, recoit_synthese, cree) VALUES (?, 'x', 1, ?, '')",
                    (email, abonne))
-    cx.execute("INSERT INTO syntheses VALUES ('2026-12-04', 'À retenir.', 'm', 12, '')")
+    cx.execute("INSERT INTO syntheses (jour, texte, modele, nb_articles, cree) VALUES ('2026-12-04', 'À retenir.', 'm', 12, '')")
     cx.commit()
     assert synthese.diffuser(cx, "2026-12-04") == 2
     assert {m["a"] for m in boite} == {"a@ecole.test", "c@ecole.test"}

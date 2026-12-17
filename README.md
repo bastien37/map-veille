@@ -112,6 +112,16 @@ Après chaque collecte (si `ALBERT_API_KEY` est définie), `collecteur/tri_ia.py
 - Le journal de chaque collecte indique la durée de chaque étape (sources, tri, synthèse).
 - À la main : `uv run collecteur/tri_ia.py`.
 
+## Français et anglais
+
+Le site existe en français et en anglais : sélecteur de langue en haut de page (composant DSFR), langue du navigateur par défaut, puis choix enregistré dans le compte (le même sur tous les appareils, et pour les e-mails). La page d'administration et les mentions légales restent en français.
+
+- **Titres** : chaque source a une langue (onglet Sources). À la collecte, les titres des nouveaux articles du fil sont traduits dans l'autre langue par **MyMemory** (gratuit, sans compte ; même méthode que pea-radar) et gardés en base (`articles.titre_trad`). Quota : 5 000 caractères par jour, **50 000 avec `MAP_TRADUCTEUR_EMAIL`** (une adresse e-mail, sans inscription), soit largement plus que les ~150 titres d'une journée. Si MyMemory est en panne ou que le quota est atteint, les titres restants gardent leur langue et sont traduits à la collecte suivante. Les articles collectés avant la mise en place ne sont pas traduits.
+- **Affichage** : un titre traduit s'affiche dans la langue de la page, avec la langue d'origine sous l'article (« Traduit de l'anglais »).
+- **Synthèses** : rédigées en français par Albert, puis traduites en anglais par Albert (même structure de zones et de thèmes). Une traduction ratée est retentée à la collecte suivante ; en attendant, la version française s'affiche.
+- **E-mails** : synthèses, liens d'activation et de mot de passe sont envoyés dans la langue de chacun.
+- **Textes de l'interface** : `site/textes.js` (clé = texte français, valeur = traduction anglaise).
+
 ## Carte par pays
 
 Au-dessus de la carte, « Zones | Pays » change l'affichage. En mode Pays, chaque pays est coloré selon son nombre d'informations (échelle logarithmique) ; un clic filtre le fil sur ce pays. Le pays d'un article vient de GDACS, de ReliefWeb ou du tri par Albert : sans clé Albert, seuls les articles de ces deux API sont situés (la part d'articles situés est indiquée sous la carte).
@@ -121,9 +131,9 @@ Les tracés (`donnees/pays_carte.json`) viennent de Natural Earth au 1:110 M (pa
 | Route | Paramètres | Réponse |
 |---|---|---|
 | `GET /api/pays` | `zone`, `theme`, `jours`, `q` | Articles et nouveautés par pays (code ISO à 3 lettres) |
-| `GET /api/carte-pays` | – | Tracé SVG et nom français de chaque pays |
+| `GET /api/carte-pays` | – | Tracé SVG et nom (français et anglais) de chaque pays |
 
-`/api/articles` et `/api/synthese` acceptent aussi `pays` (ex. `UKR`) et `q` (recherche dans les titres).
+`/api/articles` et `/api/synthese` acceptent aussi `pays` (ex. `UKR`) et `q` (recherche dans les titres, d'origine ou traduits). `/api/referentiel`, `/api/articles` et `/api/resume` acceptent `langue` (`fr` ou `en`).
 
 ## Design
 
@@ -161,6 +171,7 @@ Les réglages sont dans un fichier `.env` à la racine (modèle : `.env.exemple`
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` | Serveur d'envoi (mêmes réglages que Petit bout). Alwaysdata : `smtp-NOM.alwaysdata.net`, port `587`, `starttls`. Sans `SMTP_HOST`, les e-mails sont affichés dans la console (développement) |
 | `SMTP_FROM` | Expéditeur : une adresse qui existe vraiment, par exemple `MAP <NOM@alwaysdata.net>` (boîte créée dans Alwaysdata > E-mails > Adresses). **Pas** `…@NOM.alwaysdata.net` : ce domaine sert aux sites, aucune adresse ne peut y exister, et les messageries écartent alors les e-mails. Obligatoire si `SMTP_USER` est vide |
 | `SMTP_USER`, `SMTP_PASSWORD` | À laisser vides sur Alwaysdata : pas d'authentification requise depuis un site ou une tâche planifiée hébergés chez lui |
+| `MAP_TRADUCTEUR_EMAIL` | Adresse e-mail donnée à MyMemory pour traduire les titres (quota de 50 000 caractères par jour au lieu de 5 000) |
 
 Un e-mail qui ne part pas ne bloque rien : l'erreur est notée dans les journaux du site (ou dans la sortie de la collecte) avec le message « Envoi de l'e-mail impossible ».
 
