@@ -159,7 +159,7 @@ Les réglages sont dans un fichier `.env` à la racine (modèle : `.env.exemple`
 | `MAP_DOMAINES_AUTORISES` | Domaines autorisés à s'inscrire, séparés par des virgules |
 | `MAP_URL` | Adresse publique du site, utilisée dans les liens des e-mails |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` | Serveur d'envoi (mêmes réglages que Petit bout). Alwaysdata : `smtp-NOM.alwaysdata.net`, port `587`, `starttls`. Sans `SMTP_HOST`, les e-mails sont affichés dans la console (développement) |
-| `SMTP_FROM` | Expéditeur, par exemple `MAP <ne-pas-repondre@NOM.alwaysdata.net>` (adresse à créer dans Alwaysdata > E-mails > Adresses). Obligatoire si `SMTP_USER` est vide |
+| `SMTP_FROM` | Expéditeur : une adresse qui existe vraiment, par exemple `MAP <NOM@alwaysdata.net>` (boîte créée dans Alwaysdata > E-mails > Adresses). **Pas** `…@NOM.alwaysdata.net` : ce domaine sert aux sites, aucune adresse ne peut y exister, et les messageries écartent alors les e-mails. Obligatoire si `SMTP_USER` est vide |
 | `SMTP_USER`, `SMTP_PASSWORD` | À laisser vides sur Alwaysdata : pas d'authentification requise depuis un site ou une tâche planifiée hébergés chez lui |
 
 Un e-mail qui ne part pas ne bloque rien : l'erreur est notée dans les journaux du site (ou dans la sortie de la collecte) avec le message « Envoi de l'e-mail impossible ».
@@ -276,7 +276,7 @@ Sur Alwaysdata, on n'installe pas uv (66 Mo, trop pour l'offre gratuite). On uti
    - commande : `/home/NOM/map-veille/.venv/bin/uvicorn serveur.app:app --host $IP --port $PORT`
    - répertoire de travail : `/home/NOM/map-veille`
    - les réglages sont lus dans `/home/NOM/map-veille/.env` : le créer en SSH à partir de `.env.exemple` (`cp .env.exemple .env`, puis `nano .env`)
-4. **E-mails > Adresses** : créer l'adresse d'envoi (`SMTP_FROM`), par exemple `ne-pas-repondre@NOM.alwaysdata.net`.
+4. **E-mails > Adresses** : créer l'adresse d'envoi (`SMTP_FROM`), par exemple `NOM@alwaysdata.net` (pas `…@NOM.alwaysdata.net`, qui ne peut pas recevoir d'e-mails). Consulter de temps en temps cette boîte : les avis de non-distribution y arrivent.
 5. **Avancé > Tâches planifiées**, une commande chaque jour (`15 6 * * *`) ; elle lit le même `.env` et envoie la synthèse aux abonnés :
    `cd /home/NOM/map-veille && .venv/bin/python collecteur/collect.py`
 6. **Mise à jour** du code :

@@ -8,7 +8,7 @@ Variables du .env :
     SMTP_SECURITY  starttls (défaut), ssl ou none
     SMTP_USER      vide : envoi sans authentification (cas d'Alwaysdata pour un site ou une tâche hébergés chez eux)
     SMTP_PASSWORD  mot de passe de SMTP_USER
-    SMTP_FROM      expéditeur, ex. « MAP <ne-pas-repondre@NOM.alwaysdata.net> » ; obligatoire si SMTP_USER est vide
+    SMTP_FROM      expéditeur, ex. « MAP <NOM@alwaysdata.net> » (adresse qui existe vraiment) ; obligatoire si SMTP_USER est vide
 """
 import html
 import logging
