@@ -733,7 +733,8 @@ async function chargerUtilisateurs(){
       u.map(x=>`<tr data-id="${x.id}"><td>${esc(x.email)}</td>
         <td>${x.admin?'<span class="pastille p-manuel">admin</span> ':""}${x.confirme?"":'<span class="pastille p-trier">non confirmé</span>'}${x.defaut?' <span class="muted" style="font-size:.78rem">par défaut</span>':""}</td>
         <td>${x.recoit_synthese?"par e-mail":"—"}</td><td class="n">${x.visites_30j}</td><td class="mono" style="font-size:.78rem">${fmt(x.derniere_visite)}</td>
-        <td style="text-align:right;white-space:nowrap"><button class="btn" data-action="lien" title="${x.confirme?"Envoie un lien pour choisir un nouveau mot de passe":"Renvoie le lien d'activation du compte"}">${x.confirme?"Envoyer un lien de mot de passe":"Renvoyer le lien d'activation"}</button>
+        <td style="text-align:right;white-space:nowrap">${x.confirme?"":'<button class="btn" data-action="confirmer">Activer le compte</button>'}
+          <button class="btn" data-action="lien" title="${x.confirme?"Envoie un lien pour choisir un nouveau mot de passe":"Renvoie le lien d'activation du compte"}">${x.confirme?"Envoyer un lien de mot de passe":"Renvoyer le lien d'activation"}</button>
           ${x.defaut?"":`<button class="btn" data-action="role" data-admin="${!x.admin}">${x.admin?"Retirer admin":"Nommer admin"}</button>
           <button class="btn danger" data-action="supprimer">Supprimer</button>`}</td></tr>`).join("")+`</tbody>`;
     $("#u-adresses").innerHTML=d.adresses.length?`<table><tbody>${d.adresses.map(a=>`<tr data-email="${esc(a.email)}"><td>${esc(a.email)}</td>
@@ -747,6 +748,9 @@ $("#u-comptes").onclick=async e=>{
   const b=e.target.closest("button"); if(!b)return;
   const tr=b.closest("tr"), email=tr.cells[0].textContent;
   try{
+    if(b.dataset.action==="confirmer"){
+      if(!confirm(`Activer le compte ${email} sans le lien envoyé par e-mail ?\n\nVérifiez d'abord avec cette personne qu'elle a bien créé ce compte : l'activation prouve sinon que l'adresse lui appartient.`))return;
+      toast((await api("utilisateurs/"+tr.dataset.id+"/confirmer",{methode:"POST"})).message)}
     if(b.dataset.action==="lien"){b.disabled=true;try{toast((await api("utilisateurs/"+tr.dataset.id+"/lien",{methode:"POST"})).message)}finally{b.disabled=false}return}
     if(b.dataset.action==="role"){await api("utilisateurs/"+tr.dataset.id,{methode:"PATCH",corps:{admin:b.dataset.admin==="true"}});toast(`Rôle de ${email} modifié.`)}
     if(b.dataset.action==="supprimer"){if(!confirm(`Supprimer le compte ${email} ? Ses statistiques de visite seront effacées.`))return;

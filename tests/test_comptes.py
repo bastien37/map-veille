@@ -277,3 +277,18 @@ def test_admin_renvoie_les_liens(chemin, boite, monkeypatch):
     assert connecter(TestClient(serveur.app), chemin, "autre@ecole.test").post(f"/api/admin/utilisateurs/{uid}/lien").status_code == 403
     monkeypatch.setattr(courriel, "envoyer", lambda *a, **k: 0)
     assert admin.post(f"/api/admin/utilisateurs/{uid}/lien").status_code == 502
+
+
+
+def test_admin_active_un_compte(chemin, boite):
+    admin = connecter(TestClient(serveur.app), chemin, "chef@ecole.test", admin=True)
+    eleve = TestClient(serveur.app)
+    eleve.post("/api/compte/inscription", json={"email": "eleve@ecole.test", "mot_de_passe": "un-long-mot-de-passe"})
+    assert eleve.post("/api/compte/connexion", json={"email": "eleve@ecole.test", "mot_de_passe": "un-long-mot-de-passe"}).status_code != 200
+    uid = next(u["id"] for u in admin.get("/api/admin/utilisateurs").json()["utilisateurs"] if u["email"] == "eleve@ecole.test")
+    assert eleve.post(f"/api/admin/utilisateurs/{uid}/confirmer").status_code in (401, 403)
+    assert admin.post(f"/api/admin/utilisateurs/{uid}/confirmer").status_code == 200
+    assert eleve.post("/api/compte/connexion", json={"email": "eleve@ecole.test", "mot_de_passe": "un-long-mot-de-passe"}).status_code == 200
+    jeton = lien(boite[0]).split("jeton=")[1]   # l'ancien lien d'activation ne sert plus
+    r = TestClient(serveur.app).get(f"/api/compte/confirmer?jeton={jeton}", follow_redirects=False)
+    assert "erreur=lien" in r.headers["location"]

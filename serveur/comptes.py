@@ -481,6 +481,18 @@ def renvoyer_lien(utilisateur_id: int, _=Depends(administrateur), cx=Depends(con
             + f" envoyé à {u['email']}."}
 
 
+@routeur.post("/api/admin/utilisateurs/{utilisateur_id}/confirmer", tags=["administration"],
+              summary="Activer un compte sans le lien reçu par e-mail")
+def confirmer_compte(utilisateur_id: int, _=Depends(administrateur), cx=Depends(connexion_ecriture)):
+    u = cx.execute("SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)).fetchone()
+    if not u:
+        raise HTTPException(404, "Compte introuvable.")
+    cx.execute("UPDATE utilisateurs SET confirme = 1 WHERE id = ?", (utilisateur_id,))
+    cx.execute("DELETE FROM jetons WHERE utilisateur_id = ? AND type = 'confirmation'", (utilisateur_id,))   # liens devenus inutiles
+    cx.commit()
+    return {"message": f"Compte {u['email']} activé : la personne peut se connecter avec son mot de passe."}
+
+
 @routeur.delete("/api/admin/utilisateurs/{utilisateur_id}", tags=["administration"], status_code=204,
                 summary="Supprimer un compte")
 def supprimer(utilisateur_id: int, moi=Depends(administrateur), cx=Depends(connexion_ecriture)):
