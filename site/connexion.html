@@ -255,7 +255,8 @@ formulaire("#f-oubli",async d=>{const r=await envoyer("oubli",d); mode("connexio
 formulaire("#f-reinit",async d=>{await envoyer("reinitialiser",{...d,jeton:params.get("jeton")}); location.href="/"});
 
 if(params.get("jeton")) mode("reinit");
-if(params.get("erreur")==="lien") alerte("Ce lien a expiré ou a déjà servi. Connectez-vous, ou recréez votre compte pour recevoir un nouveau lien.");
+if(params.get("erreur")==="lien") alerte("Ce lien a expiré. Connectez-vous : si votre compte n'est pas encore activé, un nouveau lien vous sera envoyé.");
+if(params.get("confirme")) alerte("Votre adresse est confirmée : connectez-vous avec votre mot de passe.","success");
 </script>
 </body>
 </html>

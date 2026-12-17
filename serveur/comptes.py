@@ -144,18 +144,21 @@ def ouvrir_session(cx, request: Request, response: Response, utilisateur_id: int
 
 def creer_jeton(cx, utilisateur_id: int, type_: str) -> str:
     jeton = secrets.token_urlsafe(32)
-    cx.execute("DELETE FROM jetons WHERE utilisateur_id = ? AND type = ?", (utilisateur_id, type_))
+    if type_ == "confirmation":   # plusieurs liens d'activation valables à la fois : un renvoi n'annule pas le précédent
+        cx.execute("DELETE FROM jetons WHERE utilisateur_id = ? AND type = ? AND expire <= ?", (utilisateur_id, type_, _iso()))
+    else:   # mot de passe : seul le dernier lien compte
+        cx.execute("DELETE FROM jetons WHERE utilisateur_id = ? AND type = ?", (utilisateur_id, type_))
     cx.execute("INSERT INTO jetons VALUES (?, ?, ?, ?)", (_h(jeton), utilisateur_id, type_, _iso(DUREE_LIEN[type_])))
     cx.commit()
     return jeton
 
 
-def utiliser_jeton(cx, jeton: str, type_: str):
-    """Renvoie l'utilisateur du jeton s'il est valable, et le supprime (un lien ne sert qu'une fois)."""
+def utiliser_jeton(cx, jeton: str, type_: str, consommer: bool = True):
+    """Renvoie l'utilisateur du jeton s'il est valable ; consommer : le supprime (le lien ne sert qu'une fois)."""
     ligne = cx.execute("""SELECT u.* FROM jetons j JOIN utilisateurs u ON u.id = j.utilisateur_id
                           WHERE j.jeton_hash = ? AND j.type = ? AND j.expire > ?""",
                        (_h(jeton or ""), type_, _iso())).fetchone()
-    if ligne:
+    if ligne and consommer:
         cx.execute("DELETE FROM jetons WHERE jeton_hash = ?", (_h(jeton),))
         cx.commit()
     return ligne
@@ -314,14 +317,16 @@ def inscription(saisie: Identifiants, taches: BackgroundTasks, cx=Depends(connex
 
 
 @routeur.get("/api/compte/confirmer", tags=["compte"], summary="Lien de confirmation reçu par e-mail")
-def confirmer(request: Request, jeton: str = "", cx=Depends(connexion_ecriture)):
-    u = utiliser_jeton(cx, jeton, "confirmation")
+def confirmer(jeton: str = "", cx=Depends(connexion_ecriture)):
+    # Les messageries (anti-hameçonnage) ouvrent souvent les liens avant la personne : le lien reste donc
+    # valable jusqu'à expiration (activer deux fois ne change rien) et n'ouvre pas de session, sinon
+    # n'importe qui possédant le lien serait connecté. On se connecte ensuite avec son mot de passe.
+    u = utiliser_jeton(cx, jeton, "confirmation", consommer=False)
     if not u:
         return RedirectResponse("/connexion?erreur=lien", 303)
     cx.execute("UPDATE utilisateurs SET confirme = 1 WHERE id = ?", (u["id"],))
-    reponse = RedirectResponse("/", 303)
-    ouvrir_session(cx, request, reponse, u["id"])
-    return reponse
+    cx.commit()
+    return RedirectResponse("/connexion?confirme=1", 303)
 
 
 @routeur.post("/api/compte/connexion", tags=["compte"], summary="Se connecter")

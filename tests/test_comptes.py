@@ -59,14 +59,16 @@ def test_inscription_confirmation_connexion(chemin, boite):
     # pas encore confirmé : connexion refusée, un nouveau lien est envoyé
     assert c.post("/api/compte/connexion", json={"email": "eleve@ecole.test", "mot_de_passe": MDP}).status_code == 403
     assert len(boite) == 2 and boite[0]["a"] == "eleve@ecole.test"
-    r = c.get(lien(boite[-1]), follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/" and comptes.COOKIE in r.cookies
+    # le premier lien reste valable malgré le second envoi, et peut être ouvert plusieurs fois
+    # (les messageries l'ouvrent souvent avant la personne) ; il n'ouvre pas de session
+    for _ in range(2):
+        r = c.get(lien(boite[0]), follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == "/connexion?confirme=1" and comptes.COOKIE not in r.cookies
+    assert c.get("/api/compte").status_code == 401
+    assert c.get("/api/compte/confirmer?jeton=faux", follow_redirects=False).headers["location"] == "/connexion?erreur=lien"
+    assert c.post("/api/compte/connexion", json={"email": "eleve@ecole.test", "mot_de_passe": MDP}).status_code == 200
     assert c.get("/api/compte").json() == {"email": "eleve@ecole.test", "admin": False, "recoit_synthese": False,
                                           "recoit_hebdo": False, "zones": [], "themes": [], "tuto_vu": False}
-    assert c.get(lien(boite[-1]), follow_redirects=False).headers["location"] == "/connexion?erreur=lien"   # usage unique
-    c.post("/api/compte/deconnexion")
-    assert c.get("/api/compte").status_code == 401
-    assert c.post("/api/compte/connexion", json={"email": "eleve@ecole.test", "mot_de_passe": MDP}).status_code == 200
 
 
 def test_adresses_refusees_et_autorisees_par_un_admin(chemin, boite):
