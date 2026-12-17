@@ -160,6 +160,10 @@ def test_diffusion_personnalisee_et_hebdo(base_test, monkeypatch):
     assert synthese.diffuser(cx, JOUR) == 2   # « afrique » : rien sur sa zone, pas d'e-mail
     assert [tuple(r) for r in cx.execute("SELECT email, type, statut FROM envois")] == [
         ("afrique@ecole.test", "synthese", "filtre")]   # noté au journal (les envois réels le sont par courriel)
+    base.noter_envoi(cx, "x@ecole.test", "activation", "s", "envoye")
+    synthese.diffuser(cx, JOUR)   # nouvel envoi : il remplace le précédent dans le journal, pas les autres e-mails
+    assert sorted(tuple(r) for r in cx.execute("SELECT email, type FROM envois")) == [
+        ("afrique@ecole.test", "synthese"), ("x@ecole.test", "activation")]
     par_qui = {d: t for d, _, t in envoyes}
     assert "Kharkiv" in par_qui["tout@ecole.test"] and "Kharkiv" not in par_qui["asie@ecole.test"]
     # synthèse hebdomadaire : articles ajoutés la semaine dernière

@@ -299,6 +299,8 @@ def _envoyer(cx, colonne: str, textes: dict, sujets: dict, pieds: dict) -> int:
     filtrée selon ses zones et thèmes. textes, sujets, pieds : {"fr": ..., "en": ...}."""
     url = os.environ.get("MAP_URL", "http://localhost:8000").rstrip("/")
     type_ = "hebdo" if colonne == "recoit_hebdo" else "synthese"
+    cx.execute("DELETE FROM envois WHERE type = ?", (type_,))   # le journal ne garde que le dernier envoi
+    cx.commit()
     envoyes = 0
     for u in cx.execute(f"SELECT email, zones, themes, langue FROM utilisateurs WHERE confirme = 1 AND {colonne} = 1"):
         langue = "en" if u["langue"] == "en" and textes.get("en") else "fr"
