@@ -138,7 +138,7 @@ def test_semaine_precedente():
 def test_diffusion_personnalisee_et_hebdo(base_test, monkeypatch):
     import courriel
     envoyes = []
-    monkeypatch.setattr(courriel, "envoyer", lambda d, s, t, h=None: envoyes.append((d[0], s, t)) or 1)
+    monkeypatch.setattr(courriel, "envoyer", lambda d, s, t, h=None, **_: envoyes.append((d[0], s, t)) or 1)
     faux = []
     faux_albert(faux, monkeypatch)
     monkeypatch.setattr(synthese, "discuter", lambda cle, d: TEXTE)
@@ -150,6 +150,8 @@ def test_diffusion_personnalisee_et_hebdo(base_test, monkeypatch):
     cx.execute("INSERT INTO syntheses VALUES (?, ?, 'm', 2, '')", (JOUR, TEXTE))
     cx.commit()
     assert synthese.diffuser(cx, JOUR) == 2   # « afrique » : rien sur sa zone, pas d'e-mail
+    assert [tuple(r) for r in cx.execute("SELECT email, type, statut FROM envois")] == [
+        ("afrique@ecole.test", "synthese", "filtre")]   # noté au journal (les envois réels le sont par courriel)
     par_qui = {d: t for d, _, t in envoyes}
     assert "Kharkiv" in par_qui["tout@ecole.test"] and "Kharkiv" not in par_qui["asie@ecole.test"]
     # synthèse hebdomadaire : articles ajoutés la semaine dernière

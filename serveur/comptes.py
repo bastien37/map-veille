@@ -289,7 +289,8 @@ def _message_reinitialisation(cx, u):
 
 def _envoyer_confirmation(cx, u, taches: BackgroundTasks):
     # envoi en tâche de fond : ne ralentit pas la réponse et ne révèle pas l'existence d'un compte par le délai
-    taches.add_task(courriel.envoyer, [u["email"]], *_message_confirmation(cx, u))
+    taches.add_task(courriel.envoyer, [u["email"]], *_message_confirmation(cx, u),
+                    journal=chemin_base(), type_="activation")
 
 
 @routeur.post("/api/compte/inscription", tags=["compte"], summary="Créer un compte (confirmation par e-mail)")
@@ -363,7 +364,8 @@ def oubli(saisie: Adresse, taches: BackgroundTasks, cx=Depends(connexion_ecritur
     email = normaliser_email(saisie.email)
     u = cx.execute("SELECT * FROM utilisateurs WHERE email = ?", (email,)).fetchone()
     if u and autorisee(cx, email):
-        taches.add_task(courriel.envoyer, [email], *_message_reinitialisation(cx, u))
+        taches.add_task(courriel.envoyer, [email], *_message_reinitialisation(cx, u),
+                        journal=chemin_base(), type_="mot_de_passe")
     return {"message": f"Si un compte existe pour {email}, un e-mail avec un lien vient de lui être envoyé."}
 
 
@@ -470,6 +472,26 @@ def changer_role(utilisateur_id: int, r: Role, _=Depends(administrateur), cx=Dep
     return {"id": utilisateur_id, "admin": r.admin}
 
 
+@routeur.get("/api/admin/envois", tags=["administration"], summary="Journal des e-mails envoyés")
+def journal_envois(jours: int = Query(7, ge=1, le=90), statut: str = Query("", pattern="^(|envoye|filtre|echec)$"),
+                   email: str = "", _=Depends(administrateur), cx=Depends(connexion_ecriture)):
+    depuis = _iso(-timedelta(days=jours))
+    clauses, params = ["date >= ?"], [depuis]
+    if statut:
+        clauses.append("statut = ?")
+        params.append(statut)
+    if email.strip():
+        clauses.append("email LIKE ?")
+        params.append(f"%{email.strip().lower()}%")
+    where = " AND ".join(clauses)
+    compteurs = dict.fromkeys(("envoye", "filtre", "echec"), 0)
+    compteurs.update({r[0]: r[1] for r in cx.execute(
+        "SELECT statut, COUNT(*) FROM envois WHERE date >= ? GROUP BY statut", (depuis,))})
+    envois = [dict(r) for r in cx.execute(
+        f"SELECT date, email, type, sujet, statut, erreur FROM envois WHERE {where} ORDER BY date DESC LIMIT 300", params)]
+    return {"compteurs": compteurs, "envois": envois}
+
+
 @routeur.post("/api/admin/utilisateurs/{utilisateur_id}/lien", tags=["administration"],
               summary="Renvoyer le lien d'activation (compte non confirmé) ou de mot de passe (compte confirmé)")
 def renvoyer_lien(utilisateur_id: int, _=Depends(administrateur), cx=Depends(connexion_ecriture)):
@@ -480,7 +502,8 @@ def renvoyer_lien(utilisateur_id: int, _=Depends(administrateur), cx=Depends(con
         raise HTTPException(503, "Envoi d'e-mails non configuré (SMTP_HOST vide dans le .env).")
     message = _message_reinitialisation(cx, u) if u["confirme"] else _message_confirmation(cx, u)
     # envoi immédiat (pas en tâche de fond) : l'administrateur sait tout de suite si l'envoi a échoué
-    if not courriel.envoyer([u["email"]], *message):
+    if not courriel.envoyer([u["email"]], *message, journal=chemin_base(),
+                            type_="mot_de_passe" if u["confirme"] else "activation"):
         raise HTTPException(502, "L'envoi a échoué : voir les journaux du site (réglages SMTP_* du .env).")
     return {"message": ("Lien pour choisir un mot de passe" if u["confirme"] else "Lien d'activation")
             + f" envoyé à {u['email']}."}

@@ -246,11 +246,14 @@ def filtrer(texte: str, zones=None, themes=None):
 
 def _envoyer(cx, colonne: str, texte: str, sujet: str, pied: str) -> int:
     url = os.environ.get("MAP_URL", "http://localhost:8000").rstrip("/")
+    journal = cx.execute("PRAGMA database_list").fetchone()[2]   # fichier de la base : journal des envois
+    type_ = "hebdo" if colonne == "recoit_hebdo" else "synthese"
     envoyes = 0
     for u in cx.execute(f"SELECT email, zones, themes FROM utilisateurs WHERE confirme = 1 AND {colonne} = 1"):
         partie = filtrer(texte, u["zones"].split(","), u["themes"].split(","))
-        if not partie:
-            continue   # rien sur ses zones et thèmes cette fois-ci
+        if not partie:   # rien sur ses zones et thèmes cette fois-ci
+            base.noter_envoi(cx, u["email"], type_, sujet, "filtre", "Rien sur ses zones et thèmes")
+            continue
         choix = " (zones et thèmes choisis dans « Mon compte »)" if u["zones"] or u["themes"] else ""
         html_ = courriel.gabarit(
             sujet.removeprefix("MAP – "), courriel.synthese_html(partie), ("Voir le fil complet", url),
@@ -258,7 +261,8 @@ def _envoyer(cx, colonne: str, texte: str, sujet: str, pied: str) -> int:
             f'<a href="{html.escape(url)}" style="color:#000091">MAP</a>, menu « Mon compte ».')
         envoyes += courriel.envoyer([u["email"]], sujet,
                                     f"{partie}\n\n—\n{pied}{choix}\nFil complet et articles : {url}\n"
-                                    f"Pour modifier ou arrêter ces e-mails : {url}, menu « Mon compte ».", html_)
+                                    f"Pour modifier ou arrêter ces e-mails : {url}, menu « Mon compte ».", html_,
+                                    journal=journal, type_=type_)
     return envoyes
 
 

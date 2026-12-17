@@ -25,7 +25,7 @@ def boite(monkeypatch):
     """Remplace l'envoi d'e-mails : les messages sont gardés dans une liste."""
     envoyes = []
 
-    def envoyer(destinataires, sujet, texte, html_=None):
+    def envoyer(destinataires, sujet, texte, html_=None, **_):
         envoyes.extend({"a": d, "sujet": sujet, "texte": texte, "html": html_} for d in destinataires)
         return len(list(destinataires))
     monkeypatch.setattr(courriel, "envoyer", envoyer)
@@ -294,3 +294,46 @@ def test_admin_active_un_compte(chemin, boite):
     jeton = lien(boite[0]).split("jeton=")[1]   # l'ancien lien d'activation ne sert plus
     r = TestClient(serveur.app).get(f"/api/compte/confirmer?jeton={jeton}", follow_redirects=False)
     assert "erreur=lien" in r.headers["location"]
+
+
+def test_journal_des_envois(chemin, monkeypatch):
+    class FauxSMTP:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def starttls(self, **k): pass
+        def send_message(self, m):
+            if m["To"] == "refus@ecole.test":   # antispam ou adresse refusée : les suivants partent quand même
+                raise courriel.smtplib.SMTPDataError(550, b"Message refuse : spam")
+
+    monkeypatch.setattr(courriel.smtplib, "SMTP", FauxSMTP)
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    monkeypatch.setenv("SMTP_FROM", "map@map.test")
+    dest = ["a@ecole.test", "refus@ecole.test", "b@ecole.test"]
+    assert courriel.envoyer(dest, "Sujet", "Texte", journal=chemin, type_="synthese") == 2
+
+    def panne(*a, **k):
+        raise OSError("connexion refusée")
+    monkeypatch.setattr(courriel.smtplib, "SMTP", panne)
+    assert courriel.envoyer(["c@ecole.test"], "Sujet", "Texte", journal=chemin, type_="activation") == 0
+    cx = base.ouvrir(chemin)
+    lignes = {r["email"]: (r["type"], r["statut"], r["erreur"]) for r in cx.execute("SELECT * FROM envois")}
+    cx.close()
+    assert lignes["a@ecole.test"] == ("synthese", "envoye", None) and lignes["b@ecole.test"][1] == "envoye"
+    assert lignes["refus@ecole.test"] == ("synthese", "echec", "550 Message refuse : spam")
+    assert lignes["c@ecole.test"][:2] == ("activation", "echec") and "connexion refusée" in lignes["c@ecole.test"][2]
+
+
+
+def test_admin_journal_des_envois(chemin, boite):
+    cx = base.ouvrir(chemin)
+    base.noter_envoi(cx, "a@ecole.test", "synthese", "MAP – Synthèse", "envoye")
+    base.noter_envoi(cx, "b@ecole.test", "synthese", "MAP – Synthèse", "filtre", "Rien sur ses zones et thèmes")
+    base.noter_envoi(cx, "c@ecole.test", "activation", "MAP – Confirmez", "echec", "550 refusé")
+    cx.close()
+    admin = connecter(TestClient(serveur.app), chemin, "chef@ecole.test", admin=True)
+    d = admin.get("/api/admin/envois").json()
+    assert d["compteurs"] == {"envoye": 1, "filtre": 1, "echec": 1} and len(d["envois"]) == 3
+    assert [e["email"] for e in admin.get("/api/admin/envois", params={"statut": "echec"}).json()["envois"]] == ["c@ecole.test"]
+    assert [e["email"] for e in admin.get("/api/admin/envois", params={"email": "B@"}).json()["envois"]] == ["b@ecole.test"]
+    assert connecter(TestClient(serveur.app), chemin, "eleve@ecole.test").get("/api/admin/envois").status_code == 403

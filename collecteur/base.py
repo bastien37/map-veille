@@ -35,10 +35,11 @@ THEMES = {
     "cli": "Climat et catastrophes naturelles",
 }
 
-VERSION_SCHEMA = 9   # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
+VERSION_SCHEMA = 10  # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
                      # v6 : comptes utilisateurs (utilisateurs, adresses_autorisees, sessions, jetons, visites) ;
                      # v7 : syntheses_hebdo, préférences d'e-mail, pays et propositions de tri par Albert ;
-                     # v8 : sources internationales en anglais (SOURCES_V8) ; v9 : utilisateurs.tuto_vu
+                     # v8 : sources internationales en anglais (SOURCES_V8) ; v9 : utilisateurs.tuto_vu ;
+                     # v10 : envois (journal des e-mails envoyés)
 
 TYPES_SOURCES = {
     "rss": "Flux RSS / Atom",
@@ -162,6 +163,16 @@ CREATE TABLE IF NOT EXISTS visites (                 -- statistiques de fréquen
     date            TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_visites_date ON visites(date);
+CREATE TABLE IF NOT EXISTS envois (                  -- journal des e-mails (onglet Utilisateurs), gardé 90 jours
+    id      INTEGER PRIMARY KEY,
+    date    TEXT NOT NULL,
+    email   TEXT NOT NULL,
+    type    TEXT NOT NULL,                           -- synthese, hebdo, activation, mot_de_passe
+    sujet   TEXT NOT NULL,
+    statut  TEXT NOT NULL CHECK (statut IN ('envoye', 'filtre', 'echec')),   -- filtre : rien sur ses zones et thèmes
+    erreur  TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_envois_date ON envois(date);
 CREATE TABLE IF NOT EXISTS syntheses_hebdo (
     semaine      TEXT PRIMARY KEY,               -- AAAA-Wss (semaine ISO, du lundi au dimanche, UTC)
     debut        TEXT NOT NULL,                  -- AAAA-MM-JJ du lundi
@@ -298,6 +309,16 @@ def fin_collecte(cx, collecte_id: int, fin: datetime, nb_lus: int, nb_nouveaux: 
     cx.commit()
 
 
+DUREE_ENVOIS = timedelta(days=90)
+
+
+def noter_envoi(cx, email: str, type_: str, sujet: str, statut: str, erreur: str = None):
+    """Une ligne du journal des e-mails : envoye (accepté par le serveur d'envoi), filtre ou echec."""
+    cx.execute("INSERT INTO envois (date, email, type, sujet, statut, erreur) VALUES (?, ?, ?, ?, ?, ?)",
+               (maintenant_utc().isoformat(), email, type_, sujet, statut, erreur))
+    cx.commit()
+
+
 def purger(cx, maintenant: datetime, collecte_id: int = None) -> int:
     """D05 : supprime définitivement les articles publiés il y a plus de 30 jours
     (y compris ceux classés à la main ou masqués). Renvoie le nombre d'articles supprimés."""
@@ -307,6 +328,7 @@ def purger(cx, maintenant: datetime, collecte_id: int = None) -> int:
     cx.execute("DELETE FROM sessions WHERE expire < ?", (maintenant.isoformat(),))
     cx.execute("DELETE FROM jetons WHERE expire < ?", (maintenant.isoformat(),))
     cx.execute("DELETE FROM visites WHERE date < ?", ((maintenant - timedelta(days=365)).isoformat(),))
+    cx.execute("DELETE FROM envois WHERE date < ?", ((maintenant - DUREE_ENVOIS).isoformat(),))
     cx.execute("DELETE FROM syntheses_hebdo WHERE debut < ?", ((maintenant - timedelta(days=365)).date().isoformat(),))
     if collecte_id is not None:
         cx.execute("UPDATE collectes SET nb_supprimes = ? WHERE id = ?", (n, collecte_id))

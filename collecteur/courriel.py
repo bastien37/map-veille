@@ -80,46 +80,85 @@ def actif() -> bool:
     return bool(os.environ.get("SMTP_HOST"))
 
 
-def envoyer(destinataires, sujet: str, texte: str, html_: str = None) -> int:
+def _erreur(e: Exception) -> str:
+    """Erreur SMTP lisible : code et message du serveur (ex. « 550 Message refusé : spam »)."""
+    if isinstance(e, smtplib.SMTPRecipientsRefused):
+        return "; ".join(f"{c} {m.decode(errors='replace') if isinstance(m, bytes) else m}"
+                         for c, m in e.recipients.values())
+    if hasattr(e, "smtp_code"):
+        m = e.smtp_error.decode(errors="replace") if isinstance(e.smtp_error, bytes) else e.smtp_error
+        return f"{e.smtp_code} {m}"
+    return f"{type(e).__name__} : {e}"
+
+
+def _journaliser(journal, type_: str, sujet: str, resultats: dict):
+    """Note chaque destinataire dans la table envois de la base journal (chemin). Ne bloque jamais l'envoi."""
+    try:
+        import base   # import tardif : courriel s'utilise aussi sans base
+        cx = base.ouvrir(journal, multi_thread=True)
+        try:
+            for d, erreur in resultats.items():
+                base.noter_envoi(cx, d, type_, sujet, "echec" if erreur else "envoye", erreur)
+        finally:
+            cx.close()
+    except Exception:   # noqa: BLE001 - le journal ne doit jamais empêcher un envoi
+        log.exception("Journal des e-mails impossible à écrire")
+
+
+def envoyer(destinataires, sujet: str, texte: str, html_: str = None, journal=None, type_: str = "") -> int:
     """Envoie un message à chaque destinataire (personne ne voit les autres adresses).
     Ne lève pas d'erreur : un échec est noté dans les journaux. Renvoie le nombre de messages envoyés.
-    html_ : version mise en forme (voir gabarit()) ; le texte reste pour les messageries sans HTML."""
+    html_ : version mise en forme (voir gabarit()) ; le texte reste pour les messageries sans HTML.
+    journal : chemin de la base où noter chaque envoi (table envois, onglet Utilisateurs), type_ : sa catégorie."""
     destinataires = list(destinataires)
     if not destinataires:
         return 0
-    if not actif():   # développement : pas de serveur d'envoi, on montre le message
-        for d in destinataires:
-            print(f"--- e-mail non envoyé (SMTP_HOST vide) ---\nÀ : {d}\nObjet : {sujet}\n\n{texte}\n---")
-        return 0
-    hote, port = os.environ["SMTP_HOST"], int(os.environ.get("SMTP_PORT") or 587)
-    securite = (os.environ.get("SMTP_SECURITY") or "starttls").lower()
-    utilisateur, mdp = os.environ.get("SMTP_USER", ""), os.environ.get("SMTP_PASSWORD", "")
-    expediteur = os.environ.get("SMTP_FROM") or utilisateur
-    if not expediteur:
-        log.error("Envoi de l'e-mail impossible : SMTP_FROM (ou SMTP_USER) est vide dans le .env")
-        return 0
-    domaine = parseaddr(expediteur)[1].split("@")[-1] or "map"
-    envoyes = 0
+    resultats = {}   # destinataire -> None (accepté par le serveur d'envoi) ou message d'erreur
     try:
-        contexte = ssl.create_default_context()
-        serveur = (smtplib.SMTP_SSL(hote, port, context=contexte, timeout=20) if securite == "ssl"
-                   else smtplib.SMTP(hote, port, timeout=20))
-        with serveur:
-            if securite == "starttls":
-                serveur.starttls(context=contexte)
-            if utilisateur:
-                serveur.login(utilisateur, mdp)
+        if not actif():   # développement : pas de serveur d'envoi, on montre le message
             for d in destinataires:
-                m = EmailMessage()
-                m["From"], m["To"], m["Subject"] = expediteur, d, sujet
-                m["Message-ID"] = make_msgid(domain=domaine)   # sans lui, des messageries classent en spam
-                m.set_content(texte)
-                if html_:
-                    m.add_alternative(html_, subtype="html")
-                    if "cid:logo-eae" in html_ and LOGO.exists():   # logo joint : pas d'image distante bloquée
-                        m.get_payload()[1].add_related(LOGO.read_bytes(), "image", "png", cid="<logo-eae>")
-                serveur.send_message(m)
-                envoyes += 1
-    except (OSError, smtplib.SMTPException):
-        log.exception("Envoi de l'e-mail impossible (vérifiez SMTP_* dans le .env)")
-    return envoyes
+                print(f"--- e-mail non envoyé (SMTP_HOST vide) ---\nÀ : {d}\nObjet : {sujet}\n\n{texte}\n---")
+                resultats[d] = "SMTP_HOST vide dans le .env : e-mail non envoyé"
+            return 0
+        hote, port = os.environ["SMTP_HOST"], int(os.environ.get("SMTP_PORT") or 587)
+        securite = (os.environ.get("SMTP_SECURITY") or "starttls").lower()
+        utilisateur, mdp = os.environ.get("SMTP_USER", ""), os.environ.get("SMTP_PASSWORD", "")
+        expediteur = os.environ.get("SMTP_FROM") or utilisateur
+        if not expediteur:
+            log.error("Envoi de l'e-mail impossible : SMTP_FROM (ou SMTP_USER) est vide dans le .env")
+            resultats.update(dict.fromkeys(destinataires, "SMTP_FROM vide dans le .env"))
+            return 0
+        domaine = parseaddr(expediteur)[1].split("@")[-1] or "map"
+        try:
+            contexte = ssl.create_default_context()
+            serveur = (smtplib.SMTP_SSL(hote, port, context=contexte, timeout=20) if securite == "ssl"
+                       else smtplib.SMTP(hote, port, timeout=20))
+            with serveur:
+                if securite == "starttls":
+                    serveur.starttls(context=contexte)
+                if utilisateur:
+                    serveur.login(utilisateur, mdp)
+                for d in destinataires:
+                    m = EmailMessage()
+                    m["From"], m["To"], m["Subject"] = expediteur, d, sujet
+                    m["Message-ID"] = make_msgid(domain=domaine)   # sans lui, des messageries classent en spam
+                    m.set_content(texte)
+                    if html_:
+                        m.add_alternative(html_, subtype="html")
+                        if "cid:logo-eae" in html_ and LOGO.exists():   # logo joint : pas d'image distante bloquée
+                            m.get_payload()[1].add_related(LOGO.read_bytes(), "image", "png", cid="<logo-eae>")
+                    try:
+                        serveur.send_message(m)
+                        resultats[d] = None
+                    except (smtplib.SMTPRecipientsRefused, smtplib.SMTPDataError, smtplib.SMTPSenderRefused) as e:
+                        # refus pour ce message seulement (adresse, antispam) : on passe au suivant
+                        resultats[d] = _erreur(e)
+                        log.error("E-mail refusé pour %s : %s", d, resultats[d])
+        except (OSError, smtplib.SMTPException) as e:
+            log.exception("Envoi de l'e-mail impossible (vérifiez SMTP_* dans le .env)")
+            for d in destinataires:
+                resultats.setdefault(d, _erreur(e))
+        return sum(1 for e in resultats.values() if e is None)
+    finally:
+        if journal:
+            _journaliser(journal, type_, sujet, resultats)
