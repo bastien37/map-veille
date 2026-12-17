@@ -258,17 +258,35 @@ class Reinitialisation(BaseModel):
     mot_de_passe: str
 
 
+def _message_confirmation(cx, u):
+    """(sujet, texte, html) du message avec le lien d'activation du compte."""
+    lien = f"{url_site()}/api/compte/confirmer?jeton={creer_jeton(cx, u['id'], 'confirmation')}"
+    return ("MAP – Confirmez votre adresse",
+            f"Bonjour,\n\nPour activer votre compte MAP, ouvrez ce lien (valable 24 h) :\n{lien}\n\n"
+            "Si vous n'avez pas demandé de compte, ignorez ce message.",
+            courriel.gabarit("Confirmez votre adresse",
+                             "<p>Bonjour,</p><p>Pour activer votre compte MAP, confirmez votre adresse. "
+                             "Le lien est valable 24 heures.</p>",
+                             ("Activer mon compte", lien),
+                             "Si vous n'avez pas demandé de compte, ignorez ce message : aucun compte ne sera activé."))
+
+
+def _message_reinitialisation(cx, u):
+    """(sujet, texte, html) du message avec le lien pour choisir un nouveau mot de passe."""
+    lien = f"{url_site()}/connexion?jeton={creer_jeton(cx, u['id'], 'reinitialisation')}"
+    return ("MAP – Nouveau mot de passe",
+            f"Bonjour,\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable 1 h) :\n{lien}\n\n"
+            "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.",
+            courriel.gabarit("Choisir un nouveau mot de passe",
+                             "<p>Bonjour,</p><p>Un lien pour choisir votre mot de passe MAP vous a été envoyé. "
+                             "Il est valable 1 heure.</p>",
+                             ("Choisir un nouveau mot de passe", lien),
+                             "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas."))
+
+
 def _envoyer_confirmation(cx, u, taches: BackgroundTasks):
     # envoi en tâche de fond : ne ralentit pas la réponse et ne révèle pas l'existence d'un compte par le délai
-    lien = f"{url_site()}/api/compte/confirmer?jeton={creer_jeton(cx, u['id'], 'confirmation')}"
-    taches.add_task(courriel.envoyer, [u["email"]], "MAP – Confirmez votre adresse",
-                     f"Bonjour,\n\nPour activer votre compte MAP, ouvrez ce lien (valable 24 h) :\n{lien}\n\n"
-                     "Si vous n'avez pas demandé de compte, ignorez ce message.",
-                     courriel.gabarit("Confirmez votre adresse",
-                                      "<p>Bonjour,</p><p>Pour activer votre compte MAP, confirmez votre adresse. "
-                                      "Le lien est valable 24 heures.</p>",
-                                      ("Activer mon compte", lien),
-                                      "Si vous n'avez pas demandé de compte, ignorez ce message : aucun compte ne sera activé."))
+    taches.add_task(courriel.envoyer, [u["email"]], *_message_confirmation(cx, u))
 
 
 @routeur.post("/api/compte/inscription", tags=["compte"], summary="Créer un compte (confirmation par e-mail)")
@@ -340,15 +358,7 @@ def oubli(saisie: Adresse, taches: BackgroundTasks, cx=Depends(connexion_ecritur
     email = normaliser_email(saisie.email)
     u = cx.execute("SELECT * FROM utilisateurs WHERE email = ?", (email,)).fetchone()
     if u and autorisee(cx, email):
-        lien = f"{url_site()}/connexion?jeton={creer_jeton(cx, u['id'], 'reinitialisation')}"
-        taches.add_task(courriel.envoyer, [email], "MAP – Nouveau mot de passe",
-                         f"Bonjour,\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable 1 h) :\n{lien}\n\n"
-                         "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.",
-                         courriel.gabarit("Choisir un nouveau mot de passe",
-                                          "<p>Bonjour,</p><p>Vous avez demandé à changer votre mot de passe MAP. "
-                                          "Le lien est valable 1 heure.</p>",
-                                          ("Choisir un nouveau mot de passe", lien),
-                                          "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas."))
+        taches.add_task(courriel.envoyer, [email], *_message_reinitialisation(cx, u))
     return {"message": f"Si un compte existe pour {email}, un e-mail avec un lien vient de lui être envoyé."}
 
 
@@ -453,6 +463,22 @@ def changer_role(utilisateur_id: int, r: Role, _=Depends(administrateur), cx=Dep
     cx.execute("UPDATE utilisateurs SET admin = ? WHERE id = ?", (int(r.admin), utilisateur_id))
     cx.commit()
     return {"id": utilisateur_id, "admin": r.admin}
+
+
+@routeur.post("/api/admin/utilisateurs/{utilisateur_id}/lien", tags=["administration"],
+              summary="Renvoyer le lien d'activation (compte non confirmé) ou de mot de passe (compte confirmé)")
+def renvoyer_lien(utilisateur_id: int, _=Depends(administrateur), cx=Depends(connexion_ecriture)):
+    u = cx.execute("SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)).fetchone()
+    if not u:
+        raise HTTPException(404, "Compte introuvable.")
+    if not courriel.actif():
+        raise HTTPException(503, "Envoi d'e-mails non configuré (SMTP_HOST vide dans le .env).")
+    message = _message_reinitialisation(cx, u) if u["confirme"] else _message_confirmation(cx, u)
+    # envoi immédiat (pas en tâche de fond) : l'administrateur sait tout de suite si l'envoi a échoué
+    if not courriel.envoyer([u["email"]], *message):
+        raise HTTPException(502, "L'envoi a échoué : voir les journaux du site (réglages SMTP_* du .env).")
+    return {"message": ("Lien pour choisir un mot de passe" if u["confirme"] else "Lien d'activation")
+            + f" envoyé à {u['email']}."}
 
 
 @routeur.delete("/api/admin/utilisateurs/{utilisateur_id}", tags=["administration"], status_code=204,

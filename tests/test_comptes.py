@@ -257,3 +257,23 @@ def test_tutoriel_base_v8_migree(chemin):
     cx.close()
     client = connecter(TestClient(serveur.app), chemin, "eleve@ecole.test")
     assert client.get("/api/compte").json()["tuto_vu"] is False
+
+
+def test_admin_renvoie_les_liens(chemin, boite, monkeypatch):
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    admin = connecter(TestClient(serveur.app), chemin, "chef@ecole.test", admin=True)
+    TestClient(serveur.app).post("/api/compte/inscription", json={"email": "eleve@ecole.test", "mot_de_passe": "un-long-mot-de-passe"})
+    uid = next(u["id"] for u in admin.get("/api/admin/utilisateurs").json()["utilisateurs"] if u["email"] == "eleve@ecole.test")
+    boite.clear()
+    r = admin.post(f"/api/admin/utilisateurs/{uid}/lien")
+    assert r.status_code == 200 and boite[-1]["a"] == "eleve@ecole.test" and "Confirmez" in boite[-1]["sujet"]
+    assert "/api/compte/confirmer?jeton=" in boite[-1]["texte"]
+    cx = base.ouvrir(chemin)
+    cx.execute("UPDATE utilisateurs SET confirme = 1 WHERE id = ?", (uid,))
+    cx.commit()
+    cx.close()
+    assert admin.post(f"/api/admin/utilisateurs/{uid}/lien").status_code == 200
+    assert "mot de passe" in boite[-1]["sujet"] and "/connexion?jeton=" in boite[-1]["texte"]
+    assert connecter(TestClient(serveur.app), chemin, "autre@ecole.test").post(f"/api/admin/utilisateurs/{uid}/lien").status_code == 403
+    monkeypatch.setattr(courriel, "envoyer", lambda *a, **k: 0)
+    assert admin.post(f"/api/admin/utilisateurs/{uid}/lien").status_code == 502

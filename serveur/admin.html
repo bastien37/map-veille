@@ -505,8 +505,8 @@ $("#f-articles").onsubmit=e=>{e.preventDefault();chargerListe("articles",true)};
 
 document.addEventListener("click",async e=>{
   const plus=e.target.dataset.plus; if(plus){e.target.disabled=true;await chargerListe(plus,false);return}
-  const action=e.target.dataset.action; if(!action)return;
-  const li=e.target.closest("li"), id=li.dataset.id, liste=li.parentElement.id==="l-trier"?"trier":"articles";
+  const action=e.target.dataset.action, li=e.target.closest(".articles li"); if(!action||!li)return;   // boutons des articles seulement
+  const id=li.dataset.id, liste=li.parentElement.id==="l-trier"?"trier":"articles";
   let corps;
   if(action==="classer"){
     const zone=li.querySelector(".z").value, theme=li.querySelector(".t").value;
@@ -733,7 +733,8 @@ async function chargerUtilisateurs(){
       u.map(x=>`<tr data-id="${x.id}"><td>${esc(x.email)}</td>
         <td>${x.admin?'<span class="pastille p-manuel">admin</span> ':""}${x.confirme?"":'<span class="pastille p-trier">non confirmé</span>'}${x.defaut?' <span class="muted" style="font-size:.78rem">par défaut</span>':""}</td>
         <td>${x.recoit_synthese?"par e-mail":"—"}</td><td class="n">${x.visites_30j}</td><td class="mono" style="font-size:.78rem">${fmt(x.derniere_visite)}</td>
-        <td style="text-align:right;white-space:nowrap">${x.defaut?"":`<button class="btn" data-action="role" data-admin="${!x.admin}">${x.admin?"Retirer admin":"Nommer admin"}</button>
+        <td style="text-align:right;white-space:nowrap"><button class="btn" data-action="lien" title="${x.confirme?"Envoie un lien pour choisir un nouveau mot de passe":"Renvoie le lien d'activation du compte"}">${x.confirme?"Envoyer un lien de mot de passe":"Renvoyer le lien d'activation"}</button>
+          ${x.defaut?"":`<button class="btn" data-action="role" data-admin="${!x.admin}">${x.admin?"Retirer admin":"Nommer admin"}</button>
           <button class="btn danger" data-action="supprimer">Supprimer</button>`}</td></tr>`).join("")+`</tbody>`;
     $("#u-adresses").innerHTML=d.adresses.length?`<table><tbody>${d.adresses.map(a=>`<tr data-email="${esc(a.email)}"><td>${esc(a.email)}</td>
       <td class="muted" style="font-size:.82rem">ajoutée par ${esc(a.ajoute_par||"—")} le ${fmt(a.ajout)}</td>
@@ -746,6 +747,7 @@ $("#u-comptes").onclick=async e=>{
   const b=e.target.closest("button"); if(!b)return;
   const tr=b.closest("tr"), email=tr.cells[0].textContent;
   try{
+    if(b.dataset.action==="lien"){b.disabled=true;try{toast((await api("utilisateurs/"+tr.dataset.id+"/lien",{methode:"POST"})).message)}finally{b.disabled=false}return}
     if(b.dataset.action==="role"){await api("utilisateurs/"+tr.dataset.id,{methode:"PATCH",corps:{admin:b.dataset.admin==="true"}});toast(`Rôle de ${email} modifié.`)}
     if(b.dataset.action==="supprimer"){if(!confirm(`Supprimer le compte ${email} ? Ses statistiques de visite seront effacées.`))return;
       await api("utilisateurs/"+tr.dataset.id,{methode:"DELETE"});toast(`Compte ${email} supprimé.`)}
