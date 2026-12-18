@@ -146,25 +146,26 @@ def test_semaine_precedente():
 def test_diffusion_personnalisee_et_hebdo(base_test, monkeypatch):
     import courriel
     envoyes = []
-    monkeypatch.setattr(courriel, "envoyer", lambda d, s, t, h=None, **_: envoyes.append((d[0], s, t)) or 1)
+    monkeypatch.setattr(courriel, "envoyer", lambda d, s, t, h=None, **_: envoyes.append((d[0], s, t, list(d))) or len(d))
     faux = []
     faux_albert(faux, monkeypatch)
     monkeypatch.setattr(synthese, "discuter", lambda cle, d, duree_max=480: TEXTE)
     cx = base.ouvrir(base_test)
-    for email, quot, hebdo, zones in (("tout@ecole.test", 1, 1, ""), ("asie@ecole.test", 1, 0, "asi"),
+    for email, quot, hebdo, zones in (("tout@ecole.test", 1, 1, ""), ("tout2@ecole.test", 1, 0, ""), ("asie@ecole.test", 1, 0, "asi"),
                                       ("afrique@ecole.test", 1, 0, "afr"), ("non@ecole.test", 0, 0, "")):
         cx.execute("INSERT INTO utilisateurs (email, mdp_hash, confirme, recoit_synthese, recoit_hebdo, zones, cree) "
                    "VALUES (?, 'x', 1, ?, ?, ?, '')", (email, quot, hebdo, zones))
     cx.execute("INSERT INTO syntheses (jour, texte, modele, nb_articles, cree) VALUES (?, ?, 'm', 2, '')", (JOUR, TEXTE))
     cx.commit()
-    assert synthese.diffuser(cx, JOUR) == 2   # « afrique » : rien sur sa zone, pas d'e-mail
+    assert synthese.diffuser(cx, JOUR) == 3   # « afrique » : rien sur sa zone, pas d'e-mail
+    assert sorted(e[3] for e in envoyes) == [["asie@ecole.test"], ["tout@ecole.test", "tout2@ecole.test"]]   # mêmes réglages : 1 message
     assert [tuple(r) for r in cx.execute("SELECT email, type, statut FROM envois")] == [
         ("afrique@ecole.test", "synthese", "filtre")]   # noté au journal (les envois réels le sont par courriel)
     base.noter_envoi(cx, "x@ecole.test", "activation", "s", "envoye")
     synthese.diffuser(cx, JOUR)   # nouvel envoi : il remplace le précédent dans le journal, pas les autres e-mails
     assert sorted(tuple(r) for r in cx.execute("SELECT email, type FROM envois")) == [
         ("afrique@ecole.test", "synthese"), ("x@ecole.test", "activation")]
-    par_qui = {d: t for d, _, t in envoyes}
+    par_qui = {d: t for d, _, t, _ in envoyes}
     assert "Kharkiv" in par_qui["tout@ecole.test"] and "Kharkiv" not in par_qui["asie@ecole.test"]
     # synthèse hebdomadaire : articles ajoutés la semaine dernière
     lundi_suivant = MAINTENANT + timedelta(days=7 - MAINTENANT.weekday())

@@ -163,7 +163,7 @@ def test_envoi_smtp_comme_petit_bout(monkeypatch):
         def login(self, *a):
             journal.append(("login",))
 
-        def send_message(self, m):
+        def send_message(self, m, **k):
             journal.append(("envoi", m["To"], m["From"], m["Message-ID"]))
 
     monkeypatch.setattr(courriel.smtplib, "SMTP", FauxSMTP)
@@ -231,7 +231,7 @@ def test_email_html_avec_logo_joint(monkeypatch):
         def __enter__(self): return self
         def __exit__(self, *a): return False
         def starttls(self, context): pass
-        def send_message(self, m): messages.append(m)
+        def send_message(self, m, **k): messages.append(m)
 
     monkeypatch.setattr(courriel.smtplib, "SMTP", FauxSMTP)
     for nom, valeur in {"SMTP_HOST": "smtp.test", "SMTP_FROM": "MAP <map@test.fr>", "SMTP_USER": ""}.items():
@@ -306,7 +306,7 @@ def test_journal_des_envois(chemin, monkeypatch):
         def __enter__(self): return self
         def __exit__(self, *a): pass
         def starttls(self, **k): pass
-        def send_message(self, m):
+        def send_message(self, m, **k):
             if m["To"] == "refus@ecole.test":   # antispam ou adresse refusée : les suivants partent quand même
                 raise courriel.smtplib.SMTPDataError(550, b"Message refuse : spam")
 
@@ -341,3 +341,28 @@ def test_admin_journal_des_envois(chemin, boite):
     assert [e["email"] for e in admin.get("/api/admin/envois", params={"statut": "echec"}).json()["envois"]] == ["c@ecole.test"]
     assert [e["email"] for e in admin.get("/api/admin/envois", params={"email": "B@"}).json()["envois"]] == ["b@ecole.test"]
     assert connecter(TestClient(serveur.app), chemin, "eleve@ecole.test").get("/api/admin/envois").status_code == 403
+
+
+
+def test_copie_cachee_un_seul_message(monkeypatch):
+    envois = []
+
+    class FauxSMTP:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def starttls(self, **k): pass
+        def send_message(self, m, to_addrs=None):
+            envois.append((m, to_addrs))
+            return {"refus@ecole.test": (550, b"Unknown user")}   # une adresse refusée, les autres partent
+
+    monkeypatch.setattr(courriel.smtplib, "SMTP", FauxSMTP)
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    monkeypatch.setenv("SMTP_FROM", "MAP <map@map.test>")
+    dest = ["a@ecole.test", "b@ecole.test", "refus@ecole.test"]
+    assert courriel.envoyer(dest, "Synthèse", "Texte", copie_cachee=True) == 2
+    m, a = envois[0]
+    assert len(envois) == 1 and a == dest
+    assert m["To"] == "MAP <map@map.test>" and m["Bcc"] is None and "a@ecole.test" not in m.as_string()
+    envois.clear()
+    assert courriel.envoyer(dest[:2], "Lien", "Texte") == 2 and [e[1] for e in envois] == [["a@ecole.test"], ["b@ecole.test"]]

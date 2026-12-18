@@ -301,21 +301,27 @@ def _envoyer(cx, colonne: str, textes: dict, sujets: dict, pieds: dict) -> int:
     type_ = "hebdo" if colonne == "recoit_hebdo" else "synthese"
     cx.execute("DELETE FROM envois WHERE type = ?", (type_,))   # le journal ne garde que le dernier envoi
     cx.commit()
-    envoyes = 0
+    # abonnés aux mêmes réglages (langue, zones, thèmes) : un seul message, en copie cachée
+    groupes = {}
     for u in cx.execute(f"SELECT email, zones, themes, langue FROM utilisateurs WHERE confirme = 1 AND {colonne} = 1"):
         langue = "en" if u["langue"] == "en" and textes.get("en") else "fr"
+        groupes.setdefault((langue, u["zones"], u["themes"]), []).append(u["email"])
+    envoyes = 0
+    for (langue, zones, themes), emails in groupes.items():
         l, sujet, pied = LIBELLES[langue], sujets[langue], pieds[langue]
-        partie = filtrer(textes[langue], u["zones"].split(","), u["themes"].split(","), langue)
-        if not partie:   # rien sur ses zones et thèmes cette fois-ci
-            base.noter_envoi(cx, u["email"], type_, sujet, "filtre", LIBELLES["fr"]["filtre"])
+        partie = filtrer(textes[langue], zones.split(","), themes.split(","), langue)
+        if not partie:   # rien sur leurs zones et thèmes cette fois-ci
+            for email in emails:
+                base.noter_envoi(cx, email, type_, sujet, "filtre", LIBELLES["fr"]["filtre"])
             continue
-        choix = l["choix"] if u["zones"] or u["themes"] else ""
+        choix = l["choix"] if zones or themes else ""
         html_ = courriel.gabarit(
             sujet.removeprefix("MAP – "), courriel.synthese_html(partie), (l["fil"], url),
             f"{html.escape(pied)}{html.escape(choix)}<br>{l['modifier_html'].format(url=html.escape(url))}", langue=langue)
-        envoyes += courriel.envoyer([u["email"]], sujet,
+        envoyes += courriel.envoyer(emails, sujet,
                                     f"{partie}\n\n—\n{pied}{choix}\n{l['fil_texte'].format(url=url)}\n"
-                                    f"{l['modifier'].format(url=url)}", html_, journal=cx, type_=type_)
+                                    f"{l['modifier'].format(url=url)}", html_, journal=cx, type_=type_,
+                                    copie_cachee=True)
     return envoyes
 
 

@@ -109,12 +109,14 @@ def _journaliser(journal, type_: str, sujet: str, resultats: dict):
         log.exception("Journal des e-mails impossible à écrire")
 
 
-def envoyer(destinataires, sujet: str, texte: str, html_: str = None, journal=None, type_: str = "") -> int:
+def envoyer(destinataires, sujet: str, texte: str, html_: str = None, journal=None, type_: str = "",
+            copie_cachee: bool = False) -> int:
     """Envoie un message à chaque destinataire (personne ne voit les autres adresses).
     Ne lève pas d'erreur : un échec est noté dans les journaux. Renvoie le nombre de messages envoyés.
     html_ : version mise en forme (voir gabarit()) ; le texte reste pour les messageries sans HTML.
     journal : connexion ou chemin de la base où noter chaque envoi (table envois, onglet Utilisateurs) ;
-    type_ : sa catégorie."""
+    type_ : sa catégorie. copie_cachee : un seul message pour tous, destinataires en copie cachée (moins de
+    messages : l'antispam sortant d'Alwaysdata pénalise les envois nombreux des comptes restreints)."""
     destinataires = list(destinataires)
     if not destinataires:
         return 0
@@ -143,9 +145,10 @@ def envoyer(destinataires, sujet: str, texte: str, html_: str = None, journal=No
                     serveur.starttls(context=contexte)
                 if utilisateur:
                     serveur.login(utilisateur, mdp)
-                for d in destinataires:
+                for lot in ([destinataires] if copie_cachee else [[d] for d in destinataires]):
                     m = EmailMessage()
-                    m["From"], m["To"], m["Subject"] = expediteur, d, sujet
+                    # copie cachée : adresses seulement dans l'enveloppe SMTP, aucune n'apparaît dans le message
+                    m["From"], m["To"], m["Subject"] = expediteur, lot[0] if len(lot) == 1 else expediteur, sujet
                     m["Message-ID"] = make_msgid(domain=domaine)   # sans lui, des messageries classent en spam
                     m.set_content(texte)
                     if html_:
@@ -153,12 +156,14 @@ def envoyer(destinataires, sujet: str, texte: str, html_: str = None, journal=No
                         if "cid:logo-eae" in html_ and LOGO.exists():   # logo joint : pas d'image distante bloquée
                             m.get_payload()[1].add_related(LOGO.read_bytes(), "image", "png", cid="<logo-eae>")
                     try:
-                        serveur.send_message(m)
-                        resultats[d] = None
+                        refus = serveur.send_message(m, to_addrs=lot) or {}   # adresses refusées, les autres partent
+                        for d in lot:
+                            resultats[d] = _erreur(smtplib.SMTPRecipientsRefused({d: refus[d]})) if d in refus else None
                     except (smtplib.SMTPRecipientsRefused, smtplib.SMTPDataError, smtplib.SMTPSenderRefused) as e:
                         # refus pour ce message seulement (adresse, antispam) : on passe au suivant
-                        resultats[d] = _erreur(e)
-                        log.error("E-mail refusé pour %s : %s", d, resultats[d])
+                        for d in lot:
+                            resultats[d] = _erreur(e)
+                            log.error("E-mail refusé pour %s : %s", d, resultats[d])
         except (OSError, smtplib.SMTPException) as e:
             log.exception("Envoi de l'e-mail impossible (vérifiez SMTP_* dans le .env)")
             for d in destinataires:
