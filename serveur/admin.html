@@ -761,10 +761,10 @@ async function chargerUtilisateurs(){
       [nbVisites,`visites sur ${$("#u-periode").value} jours`],[u.filter(x=>!x.confirme).length,"inscriptions non confirmées"]]
       .map(([n,l])=>`<div class="tile"><b>${n}</b><span>${l}</span></div>`).join("");
     $("#u-regles").textContent=`Inscription ouverte aux adresses ${d.domaines.length?d.domaines.map(x=>"@"+x).join(", "):"(aucun domaine : MAP_DOMAINES_AUTORISES est vide)"} et aux adresses autorisées ci-dessous. Administrateur par défaut : ${d.admin_defaut||"non défini (MAP_ADMIN_EMAIL)"}.`;
-    $("#u-comptes").innerHTML=`<thead><tr><th>Adresse</th><th>Statut</th><th>Synthèse</th><th class="n">Visites 30 j</th><th>Dernière visite</th><th></th></tr></thead><tbody>`+
+    $("#u-comptes").innerHTML=`<thead><tr><th>Adresse</th><th>Statut</th><th>Synthèse quotidienne</th><th>Synthèse hebdomadaire</th><th class="n">Visites 30 j</th><th>Dernière visite</th><th></th></tr></thead><tbody>`+
       u.map(x=>`<tr data-id="${x.id}"><td>${esc(x.email)}</td>
         <td>${x.admin?'<span class="pastille p-manuel">admin</span> ':""}${x.confirme?"":'<span class="pastille p-trier">non confirmé</span>'}${x.defaut?' <span class="muted" style="font-size:.78rem">par défaut</span>':""}</td>
-        <td>${x.recoit_synthese?"par e-mail":"—"}</td><td class="n">${x.visites_30j}</td><td class="mono" style="font-size:.78rem">${fmt(x.derniere_visite)}</td>
+        <td>${x.recoit_synthese?"abonné":"—"}</td><td>${x.recoit_hebdo?"abonné":"—"}</td><td class="n">${x.visites_30j}</td><td class="mono" style="font-size:.78rem">${fmt(x.derniere_visite)}</td>
         <td style="text-align:right;white-space:nowrap">${x.confirme?"":'<button class="btn" data-action="confirmer">Activer le compte</button>'}
           <button class="btn" data-action="lien" title="${x.confirme?"Envoie un lien pour choisir un nouveau mot de passe":"Renvoie le lien d'activation du compte"}">${x.confirme?"Envoyer un lien de mot de passe":"Renvoyer le lien d'activation"}</button>
           ${x.defaut?"":`<button class="btn" data-action="role" data-admin="${!x.admin}">${x.admin?"Retirer admin":"Nommer admin"}</button>
