@@ -487,9 +487,12 @@ class Role(BaseModel):
 def lister(_=Depends(administrateur), cx=Depends(connexion_ecriture)):
     depuis = _iso(-timedelta(days=30))
     comptes = [{**dict(r), "confirme": bool(r["confirme"]), "recoit_synthese": bool(r["recoit_synthese"]),
+                "recoit_hebdo": bool(r["recoit_hebdo"]), "zones": [z for z in r["zones"].split(",") if z],
+                "themes": [t for t in r["themes"].split(",") if t],
                 "admin": est_admin(r), "defaut": r["email"] == admin_par_defaut()}
                for r in cx.execute(
-                   """SELECT u.id, u.email, u.confirme, u.admin, u.recoit_synthese, u.cree, u.derniere_visite,
+                   """SELECT u.id, u.email, u.confirme, u.admin, u.recoit_synthese, u.recoit_hebdo, u.zones, u.themes,
+                             u.cree, u.derniere_visite,
                              (SELECT COUNT(*) FROM visites v WHERE v.utilisateur_id = u.id AND v.date >= ?) AS visites_30j
                       FROM utilisateurs u ORDER BY u.derniere_visite IS NULL, u.derniere_visite DESC""", (depuis,))]
     for c in comptes:
