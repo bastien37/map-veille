@@ -66,6 +66,8 @@ def test_inscription_confirmation_connexion(chemin, boite):
         assert r.status_code == 303 and r.headers["location"] == "/connexion?confirme=1" and comptes.COOKIE not in r.cookies
     assert c.get("/api/compte").status_code == 401
     assert c.get("/api/compte/confirmer?jeton=faux", follow_redirects=False).headers["location"] == "/connexion?erreur=lien"
+    actives = [m for m in boite if "activé" in m["sujet"]]
+    assert len(actives) == 1 and actives[0]["a"] == "eleve@ecole.test"   # prévenu une fois, lien ouvert deux fois
     assert c.post("/api/compte/connexion", json={"email": "eleve@ecole.test", "mot_de_passe": MDP}).status_code == 200
     assert c.get("/api/compte").json() == {"email": "eleve@ecole.test", "admin": False, "recoit_synthese": False,
                                           "recoit_hebdo": False, "zones": [], "themes": [], "tuto_vu": False,
@@ -291,6 +293,7 @@ def test_admin_active_un_compte(chemin, boite):
     uid = next(u["id"] for u in admin.get("/api/admin/utilisateurs").json()["utilisateurs"] if u["email"] == "eleve@ecole.test")
     assert eleve.post(f"/api/admin/utilisateurs/{uid}/confirmer").status_code in (401, 403)
     assert admin.post(f"/api/admin/utilisateurs/{uid}/confirmer").status_code == 200
+    assert boite[-1]["sujet"] == "MAP – Votre compte est activé" and boite[-1]["a"] == "eleve@ecole.test"
     assert eleve.post("/api/compte/connexion", json={"email": "eleve@ecole.test", "mot_de_passe": "un-long-mot-de-passe"}).status_code == 200
     jeton = lien(boite[0]).split("jeton=")[1]   # l'ancien lien d'activation ne sert plus
     r = TestClient(serveur.app).get(f"/api/compte/confirmer?jeton={jeton}", follow_redirects=False)

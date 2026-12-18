@@ -736,7 +736,7 @@ async function chargerVisites(){
   return dates.length;
 }
 const ETATS_ENVOI={envoye:["p-ok","envoyé"],filtre:["p-manuel","filtré"],echec:["p-masque","échec"]};
-const TYPES_ENVOI={synthese:"Synthèse du jour",hebdo:"Synthèse de la semaine",activation:"Lien d'activation",mot_de_passe:"Lien de mot de passe"};
+const TYPES_ENVOI={synthese:"Synthèse du jour",hebdo:"Synthèse de la semaine",activation:"Lien d'activation",compte_active:"Compte activé",mot_de_passe:"Lien de mot de passe"};
 async function chargerEnvois(){
   const d=await api("envois",{params:{jours:$("#e-jours").value,statut:$("#e-statut").value,email:$("#e-email").value}});
   $("#e-tuiles").innerHTML=[[d.compteurs.envoye,"envoyés"],[d.compteurs.filtre,"filtrés"],[d.compteurs.echec,"échecs"]]

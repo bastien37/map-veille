@@ -276,6 +276,11 @@ MESSAGES = {   # e-mails de compte, dans la langue choisie par la personne (util
                              "<p>Bonjour,</p><p>Un lien pour choisir votre mot de passe MAP vous a été envoyé. "
                              "Il est valable 1 heure.</p>", "Choisir un nouveau mot de passe",
                              "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas."),
+        "active": ("MAP – Votre compte est activé", "Votre compte est activé",
+                   "Bonjour,\n\nVotre compte MAP est activé. Connectez-vous avec votre adresse e-mail et votre mot de passe :\n{lien}",
+                   "<p>Bonjour,</p><p>Votre compte MAP est activé. Connectez-vous avec votre adresse e-mail et le mot de "
+                   "passe choisi à l'inscription.</p>", "Me connecter à MAP",
+                   "Mot de passe oublié ? Utilisez « Mot de passe oublié » sur la page de connexion."),
     },
     "en": {
         "confirmation": ("MAP – Confirm your email address", "Confirm your email address",
@@ -290,6 +295,11 @@ MESSAGES = {   # e-mails de compte, dans la langue choisie par la personne (util
                              "<p>Hello,</p><p>Here is a link to choose your MAP password. "
                              "It is valid for 1 hour.</p>", "Choose a new password",
                              "If you did not ask for anything, ignore this message: your password stays the same."),
+        "active": ("MAP – Your account is activated", "Your account is activated",
+                   "Hello,\n\nYour MAP account is activated. Sign in with your email address and your password:\n{lien}",
+                   "<p>Hello,</p><p>Your MAP account is activated. Sign in with your email address and the password "
+                   "you chose when you signed up.</p>", "Sign in to MAP",
+                   "If you forgot your password, use “Forgotten password” on the sign-in page."),
     },
 }
 
@@ -309,6 +319,15 @@ def _message_confirmation(cx, u):
 def _message_reinitialisation(cx, u):
     """(sujet, texte, html) du message avec le lien pour choisir un nouveau mot de passe."""
     return _message("reinitialisation", u, f"{url_site()}/connexion?jeton={creer_jeton(cx, u['id'], 'reinitialisation')}")
+
+
+def activer(cx, u):
+    """Active le compte et prévient la personne par e-mail, une seule fois (le lien peut être ouvert plusieurs fois)."""
+    if u["confirme"]:
+        return
+    cx.execute("UPDATE utilisateurs SET confirme = 1 WHERE id = ?", (u["id"],))
+    cx.commit()
+    courriel.envoyer([u["email"]], *_message("active", u, f"{url_site()}/connexion"), journal=cx, type_="compte_active")
 
 
 def _envoyer_confirmation(cx, u):
@@ -349,8 +368,7 @@ def confirmer(jeton: str = "", cx=Depends(connexion_ecriture)):
     u = utiliser_jeton(cx, jeton, "confirmation", consommer=False)
     if not u:
         return RedirectResponse("/connexion?erreur=lien", 303)
-    cx.execute("UPDATE utilisateurs SET confirme = 1 WHERE id = ?", (u["id"],))
-    cx.commit()
+    activer(cx, u)
     return RedirectResponse("/connexion?confirme=1", 303)
 
 
@@ -536,10 +554,11 @@ def confirmer_compte(utilisateur_id: int, _=Depends(administrateur), cx=Depends(
     u = cx.execute("SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)).fetchone()
     if not u:
         raise HTTPException(404, "Compte introuvable.")
-    cx.execute("UPDATE utilisateurs SET confirme = 1 WHERE id = ?", (utilisateur_id,))
     cx.execute("DELETE FROM jetons WHERE utilisateur_id = ? AND type = 'confirmation'", (utilisateur_id,))   # liens devenus inutiles
     cx.commit()
-    return {"message": f"Compte {u['email']} activé : la personne peut se connecter avec son mot de passe."}
+    activer(cx, u)
+    return {"message": f"Compte {u['email']} activé : la personne en est prévenue par e-mail et peut se connecter "
+                       "avec son mot de passe."}
 
 
 @routeur.delete("/api/admin/utilisateurs/{utilisateur_id}", tags=["administration"], status_code=204,
