@@ -19,7 +19,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
@@ -311,14 +311,13 @@ def _message_reinitialisation(cx, u):
     return _message("reinitialisation", u, f"{url_site()}/connexion?jeton={creer_jeton(cx, u['id'], 'reinitialisation')}")
 
 
-def _envoyer_confirmation(cx, u, taches: BackgroundTasks):
-    # envoi en tâche de fond : ne ralentit pas la réponse et ne révèle pas l'existence d'un compte par le délai
-    taches.add_task(courriel.envoyer, [u["email"]], *_message_confirmation(cx, u),
-                    journal=chemin_base(), type_="activation")
+def _envoyer_confirmation(cx, u):
+    # envoi immédiat, comme depuis l'administration : les envois en tâche de fond n'arrivaient pas en production
+    courriel.envoyer([u["email"]], *_message_confirmation(cx, u), journal=cx, type_="activation")
 
 
 @routeur.post("/api/compte/inscription", tags=["compte"], summary="Créer un compte (confirmation par e-mail)")
-def inscription(saisie: Identifiants, taches: BackgroundTasks, cx=Depends(connexion_ecriture)):
+def inscription(saisie: Identifiants, cx=Depends(connexion_ecriture)):
     email = normaliser_email(saisie.email)
     if not autorisee(cx, email):
         d = domaines()
@@ -338,7 +337,7 @@ def inscription(saisie: Identifiants, taches: BackgroundTasks, cx=Depends(connex
         cx.execute("INSERT INTO utilisateurs (email, mdp_hash, cree, langue) VALUES (?, ?, ?, ?)",
                    (email, hacher_mdp(saisie.mot_de_passe), _iso(), saisie.langue))
     cx.commit()
-    _envoyer_confirmation(cx, cx.execute("SELECT * FROM utilisateurs WHERE email = ?", (email,)).fetchone(), taches)
+    _envoyer_confirmation(cx, cx.execute("SELECT * FROM utilisateurs WHERE email = ?", (email,)).fetchone())
     return message
 
 
@@ -356,8 +355,7 @@ def confirmer(jeton: str = "", cx=Depends(connexion_ecriture)):
 
 
 @routeur.post("/api/compte/connexion", tags=["compte"], summary="Se connecter")
-def connexion(saisie: Identifiants, request: Request, response: Response, taches: BackgroundTasks,
-              cx=Depends(connexion_ecriture)):
+def connexion(saisie: Identifiants, request: Request, response: Response, cx=Depends(connexion_ecriture)):
     email = (saisie.email or "").strip().lower()
     if _trop_d_echecs(email):
         raise HTTPException(429, "Trop d'essais. Réessayez dans 15 minutes ou utilisez « Mot de passe oublié ».")
@@ -368,10 +366,8 @@ def connexion(saisie: Identifiants, request: Request, response: Response, taches
     if not autorisee(cx, email):
         raise HTTPException(403, "Cette adresse n'a plus accès à MAP. Contactez un administrateur.")
     if not u["confirme"]:
-        _envoyer_confirmation(cx, u, taches)
-        # réponse construite à la main : une HTTPException annulerait la tâche de fond (l'e-mail ne partirait pas)
-        return JSONResponse({"detail": "Adresse pas encore confirmée : un nouvel e-mail de confirmation vient "
-                                       "d'être envoyé."}, status_code=403, background=taches)
+        _envoyer_confirmation(cx, u)
+        raise HTTPException(403, "Adresse pas encore confirmée : un nouvel e-mail de confirmation vient d'être envoyé.")
     ouvrir_session(cx, request, response, u["id"])
     return {"email": u["email"], "admin": est_admin(u)}
 
@@ -385,12 +381,11 @@ def deconnexion(request: Request, response: Response, cx=Depends(connexion_ecrit
 
 
 @routeur.post("/api/compte/oubli", tags=["compte"], summary="Recevoir un lien pour changer de mot de passe")
-def oubli(saisie: Adresse, taches: BackgroundTasks, cx=Depends(connexion_ecriture)):
+def oubli(saisie: Adresse, cx=Depends(connexion_ecriture)):
     email = normaliser_email(saisie.email)
     u = cx.execute("SELECT * FROM utilisateurs WHERE email = ?", (email,)).fetchone()
     if u and autorisee(cx, email):
-        taches.add_task(courriel.envoyer, [email], *_message_reinitialisation(cx, u),
-                        journal=chemin_base(), type_="mot_de_passe")
+        courriel.envoyer([email], *_message_reinitialisation(cx, u), journal=cx, type_="mot_de_passe")
     return {"message": f"Si un compte existe pour {email}, un e-mail avec un lien vient de lui être envoyé."}
 
 
