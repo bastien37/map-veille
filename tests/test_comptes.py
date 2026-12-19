@@ -372,6 +372,7 @@ def test_adresse_tiret_typographique_et_non_ascii():
     import pytest
     from fastapi import HTTPException
     from serveur.comptes import normaliser_email
-    assert normaliser_email(" Enzo.Dridi—Gourichon@ecole-air.fr ") == "enzo.dridi-gourichon@ecole-air.fr"
+    assert normaliser_email(" Enzo.Dridi—Gourichon@ecole-air.fr ") == "enzo.dridi--gourichon@ecole-air.fr"
+    assert normaliser_email("jean–marc@ecole-air.fr") == "jean-marc@ecole-air.fr"
     with pytest.raises(HTTPException):
         normaliser_email("élodie@ecole-air.fr")

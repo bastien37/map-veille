@@ -34,7 +34,8 @@ DUREE_LIEN = {"confirmation": timedelta(hours=24), "reinitialisation": timedelta
 MDP_MIN = 10
 ECART_VISITES = timedelta(minutes=30)   # une visite comptée au plus toutes les 30 min par utilisateur
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-TIRETS = str.maketrans(dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2015\u2212", "-"))   # tirets typographiques (correcteurs automatiques)
+# tirets typographiques des correcteurs automatiques : « -- » devient « — », les autres variantes valent un tiret
+TIRETS = str.maketrans({**dict.fromkeys("\u2010\u2011\u2012\u2013\u2015\u2212", "-"), "\u2014": "--"})
 
 routeur = APIRouter()
 
