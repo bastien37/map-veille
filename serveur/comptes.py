@@ -34,6 +34,7 @@ DUREE_LIEN = {"confirmation": timedelta(hours=24), "reinitialisation": timedelta
 MDP_MIN = 10
 ECART_VISITES = timedelta(minutes=30)   # une visite comptée au plus toutes les 30 min par utilisateur
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+TIRETS = str.maketrans(dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2015\u2212", "-"))   # tirets typographiques (correcteurs automatiques)
 
 routeur = APIRouter()
 
@@ -74,8 +75,8 @@ def autorisee(cx, email: str) -> bool:
 
 
 def normaliser_email(email: str) -> str:
-    email = (email or "").strip().lower()
-    if not EMAIL.match(email) or len(email) > 254:
+    email = (email or "").strip().lower().translate(TIRETS)
+    if not EMAIL.match(email) or len(email) > 254 or not email.isascii():   # le serveur SMTP refuse les adresses non ASCII
         raise HTTPException(422, "Adresse e-mail invalide.")
     return email
 
@@ -374,7 +375,7 @@ def confirmer(jeton: str = "", cx=Depends(connexion_ecriture)):
 
 @routeur.post("/api/compte/connexion", tags=["compte"], summary="Se connecter")
 def connexion(saisie: Identifiants, request: Request, response: Response, cx=Depends(connexion_ecriture)):
-    email = (saisie.email or "").strip().lower()
+    email = (saisie.email or "").strip().lower().translate(TIRETS)
     if _trop_d_echecs(email):
         raise HTTPException(429, "Trop d'essais. Réessayez dans 15 minutes ou utilisez « Mot de passe oublié ».")
     u = cx.execute("SELECT * FROM utilisateurs WHERE email = ?", (email,)).fetchone()

@@ -366,3 +366,12 @@ def test_copie_cachee_un_seul_message(monkeypatch):
     assert m["To"] == "MAP <map@map.test>" and m["Bcc"] is None and "a@ecole.test" not in m.as_string()
     envois.clear()
     assert courriel.envoyer(dest[:2], "Lien", "Texte") == 2 and [e[1] for e in envois] == [["a@ecole.test"], ["b@ecole.test"]]
+
+
+def test_adresse_tiret_typographique_et_non_ascii():
+    import pytest
+    from fastapi import HTTPException
+    from serveur.comptes import normaliser_email
+    assert normaliser_email(" Enzo.Dridi—Gourichon@ecole-air.fr ") == "enzo.dridi-gourichon@ecole-air.fr"
+    with pytest.raises(HTTPException):
+        normaliser_email("élodie@ecole-air.fr")
