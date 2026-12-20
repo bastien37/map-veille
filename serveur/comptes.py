@@ -534,6 +534,16 @@ def journal_envois(jours: int = Query(7, ge=1, le=90), statut: str = Query("", p
     return {"compteurs": compteurs, "envois": envois}
 
 
+@routeur.get("/api/admin/quota", tags=["administration"],
+             summary="Destinataires acceptés par le serveur d'envoi sur les dernières 24 heures, et sa limite")
+def quota_envois(_=Depends(administrateur), cx=Depends(connexion_ecriture)):
+    depuis = _iso(-timedelta(hours=24))   # la table ne garde que 24 h ; le filtre couvre le temps depuis le dernier envoi
+    total = cx.execute("SELECT COUNT(*) FROM quota_envois WHERE date >= ?", (depuis,)).fetchone()[0]
+    par_date = [dict(r) for r in cx.execute(
+        "SELECT date, COUNT(*) AS nb FROM quota_envois WHERE date >= ? GROUP BY date ORDER BY date", (depuis,))]
+    return {"limite": int(os.environ.get("SMTP_LIMITE") or 500), "total": total, "envois": par_date}
+
+
 @routeur.post("/api/admin/utilisateurs/{utilisateur_id}/lien", tags=["administration"],
               summary="Renvoyer le lien d'activation (compte non confirmé) ou de mot de passe (compte confirmé)")
 def renvoyer_lien(utilisateur_id: int, _=Depends(administrateur), cx=Depends(connexion_ecriture)):

@@ -35,13 +35,14 @@ THEMES = {
     "cli": "Climat et catastrophes naturelles",
 }
 
-VERSION_SCHEMA = 12  # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
+VERSION_SCHEMA = 13  # v2 : articles.masque ; v3 : table sources ; v4 : collectes.nb_supprimes ; v5 : syntheses ;
                      # v6 : comptes utilisateurs (utilisateurs, adresses_autorisees, sessions, jetons, visites) ;
                      # v7 : syntheses_hebdo, préférences d'e-mail, pays et propositions de tri par Albert ;
                      # v8 : sources internationales en anglais (SOURCES_V8) ; v9 : utilisateurs.tuto_vu ;
                      # v10 : envois (journal des e-mails envoyés) ;
                      # v11 : langues (sources.langue, articles.langue/titre_trad, syntheses.texte_en, utilisateurs.langue) ;
-                     # v12 : propositions_sources (sources suggérées par Albert chaque semaine)
+                     # v12 : propositions_sources (sources suggérées par Albert chaque semaine) ;
+                     # v13 : quota_envois (destinataires acceptés par le serveur d'envoi, pour sa limite sur 24 h)
 
 TYPES_SOURCES = {
     "rss": "Flux RSS / Atom",
@@ -182,6 +183,10 @@ CREATE TABLE IF NOT EXISTS envois (                  -- journal des e-mails (ong
     erreur  TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_envois_date ON envois(date);
+CREATE TABLE IF NOT EXISTS quota_envois (            -- une ligne par destinataire accepté, gardée 24 h (limite d'envoi)
+    date  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_quota_envois_date ON quota_envois(date);
 CREATE TABLE IF NOT EXISTS syntheses_hebdo (
     semaine      TEXT PRIMARY KEY,               -- AAAA-Wss (semaine ISO, du lundi au dimanche, UTC)
     debut        TEXT NOT NULL,                  -- AAAA-MM-JJ du lundi
@@ -345,6 +350,15 @@ def noter_envoi(cx, email: str, type_: str, sujet: str, statut: str, erreur: str
     """Une ligne du journal des e-mails : envoye (accepté par le serveur d'envoi), filtre ou echec."""
     cx.execute("INSERT INTO envois (date, email, type, sujet, statut, erreur) VALUES (?, ?, ?, ?, ?, ?)",
                (maintenant_utc().isoformat(), email, type_, sujet, statut, erreur))
+    cx.commit()
+
+
+def noter_quota(cx, nb: int):
+    """Compte nb destinataires acceptés maintenant et oublie ceux de plus de 24 h. Gardé à part du journal,
+    dont les synthèses précédentes sont effacées."""
+    maintenant = maintenant_utc()
+    cx.execute("DELETE FROM quota_envois WHERE date < ?", ((maintenant - timedelta(hours=24)).isoformat(),))
+    cx.executemany("INSERT INTO quota_envois (date) VALUES (?)", [(maintenant.isoformat(),)] * nb)
     cx.commit()
 
 

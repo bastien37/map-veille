@@ -376,3 +376,28 @@ def test_adresse_tiret_typographique_et_non_ascii():
     assert normaliser_email("jean–marc@ecole-air.fr") == "jean-marc@ecole-air.fr"
     with pytest.raises(HTTPException):
         normaliser_email("élodie@ecole-air.fr")
+
+
+def test_quota_envois_sur_24_heures(chemin, monkeypatch):
+    class FauxSMTP:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def starttls(self, **k): pass
+        def send_message(self, m, to_addrs=None, **k):
+            return {"refus@ecole.test": (550, b"Unknown user")}
+
+    monkeypatch.setattr(courriel.smtplib, "SMTP", FauxSMTP)
+    monkeypatch.setenv("SMTP_HOST", "smtp.test")
+    monkeypatch.setenv("SMTP_FROM", "map@map.test")
+    monkeypatch.setenv("SMTP_LIMITE", "300")
+    cx = base.ouvrir(chemin)
+    cx.execute("INSERT INTO quota_envois VALUES (?)", ((base.maintenant_utc() - base.timedelta(hours=25)).isoformat(),))
+    cx.commit()
+    cx.close()
+    # copie cachée : un seul message, mais chaque destinataire accepté compte ; l'adresse refusée non
+    courriel.envoyer(["a@ecole.test", "b@ecole.test", "refus@ecole.test"], "S", "T", journal=chemin, copie_cachee=True)
+    admin = connecter(TestClient(serveur.app), chemin, "chef@ecole.test", admin=True)
+    d = admin.get("/api/admin/quota").json()
+    assert d["limite"] == 300 and d["total"] == 2 and len(d["envois"]) == 1   # l'envoi d'il y a 25 h est effacé
+    assert connecter(TestClient(serveur.app), chemin, "eleve@ecole.test").get("/api/admin/quota").status_code == 403

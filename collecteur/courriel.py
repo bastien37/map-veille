@@ -9,6 +9,7 @@ Variables du .env :
     SMTP_USER      vide : envoi sans authentification (cas d'Alwaysdata pour un site ou une tâche hébergés chez eux)
     SMTP_PASSWORD  mot de passe de SMTP_USER
     SMTP_FROM      expéditeur, ex. « MAP <NOM@alwaysdata.net> » (adresse qui existe vraiment) ; obligatoire si SMTP_USER est vide
+    SMTP_LIMITE    destinataires autorisés sur 24 h glissantes par le service (500 par défaut, Gmail), pour le graphe de l'admin
 """
 import html
 import logging
@@ -102,6 +103,9 @@ def _journaliser(journal, type_: str, sujet: str, resultats: dict):
         try:
             for d, erreur in resultats.items():
                 base.noter_envoi(cx, d, type_, sujet, "echec" if erreur else "envoye", erreur)
+            acceptes = sum(1 for e in resultats.values() if e is None)
+            if acceptes:   # Gmail, Brevo… comptent chaque destinataire, copie cachée comprise
+                base.noter_quota(cx, acceptes)
         finally:
             if cx is not journal:
                 cx.close()
