@@ -79,7 +79,7 @@ Après chaque collecte, si la variable `ALBERT_API_KEY` est définie, le collect
 - **Synthèse de la semaine** : au premier passage de la collecte après le dimanche, Albert résume la semaine écoulée (lundi-dimanche). `uv run collecteur/synthese.py --semaine` la refait à la demande.
 - Chaque point de synthèse commence par son thème (« - [Conflits et défense] … »). Sur le site, la synthèse affichée suit la zone et le thème sélectionnés.
 - **E-mails personnalisés** : dans « Mon compte », chacun choisit la synthèse quotidienne et/ou hebdomadaire, et éventuellement ses zones et thèmes. L'e-mail ne contient alors que les parties correspondantes ; s'il n'y a rien sur ses choix, aucun e-mail n'est envoyé.
-- Si Albert est en panne, la collecte se termine normalement ; l'erreur est affichée et la synthèse sera refaite à la collecte suivante.
+- Si Albert est en panne, la synthèse est retentée deux fois (après 1 puis 2 minutes). Si elle échoue encore, la collecte se termine normalement et l'erreur s'affiche dans l'onglet **Collectes** de l'administration (« Synthèse Albert »). Aucun e-mail ne part alors : relancer une collecte refait la synthèse et l'envoie.
 - Avec `--jour` pour un jour passé, la synthèse porte sur les articles ajoutés ce jour-là (jour UTC, décalage d'une heure avec Paris).
 
 | Variable | Rôle |

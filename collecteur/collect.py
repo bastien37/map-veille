@@ -299,6 +299,27 @@ def duree(depuis: float) -> str:
     return f"{s // 60} min {s % 60:02d} s"
 
 
+PAUSE_ALBERT = 60   # secondes avant le 2e essai d'une synthèse, le double avant le 3e
+
+
+def synthetiser(cx, collecte: int, nom: str, generer) -> list:
+    """Lance generer, avec 3 essais si Albert est en panne, et note le résultat dans l'onglet Collectes de
+    l'administration. Renvoie la liste des (période, nombre d'articles) synthétisés, vide en cas d'échec."""
+    # noté d'avance : si le programme est arrêté pendant la synthèse, l'échec reste visible
+    base.noter_source(cx, collecte, nom, False, 0, "pas terminée (en cours, ou collecte interrompue)")
+    for essai in range(1, 4):
+        try:
+            faits = generer(cx, MAINTENANT)
+            base.noter_source(cx, collecte, nom, True, sum(n for _, n in faits))
+            return faits
+        except Exception as e:   # l'IA en panne ne doit pas faire échouer la collecte
+            print(f"[erreur] {nom}, essai {essai}/3 : {e}")
+            base.noter_source(cx, collecte, nom, False, 0, f"échec après {essai} essai(s) : {e}")
+        if essai < 3:
+            time.sleep(PAUSE_ALBERT * essai)
+    return []
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Collecte et tri des actualités pour MAP")
     ap.add_argument("--hors-ligne", action="store_true", help="utilise les fichiers de test au lieu des API")
@@ -374,15 +395,16 @@ def main(argv=None):
             print(f"[erreur] Tri Albert : {e}")
         try:
             chrono = time.monotonic()
-            for jour, n in synthese.generer(cx, MAINTENANT):
+            for jour, n in synthetiser(cx, collecte, "Synthèse Albert", synthese.generer):
                 print(f"Synthèse Albert du {jour} : {n} articles résumés ({duree(chrono)}).")
                 print(f"Synthèse envoyée par e-mail à {synthese.diffuser(cx, jour)} abonné(s).")
-            hebdo = synthese.generer_hebdo(cx, MAINTENANT)   # le lundi (ou au premier passage suivant)
-            if hebdo:
-                print(f"Synthèse Albert de la semaine {hebdo[0]} : {hebdo[1]} articles ; "
-                      f"envoyée à {synthese.diffuser_hebdo(cx, hebdo[0])} abonné(s).")
-        except Exception as e:   # l'IA en panne ne doit pas faire échouer la collecte
-            print(f"[erreur] Synthèse Albert : {e}")
+            # le lundi (ou au premier passage suivant)
+            for semaine, n in synthetiser(cx, collecte, "Synthèse Albert de la semaine",
+                                          lambda *a: [f for f in [synthese.generer_hebdo(*a)] if f]):
+                print(f"Synthèse Albert de la semaine {semaine} : {n} articles ; "
+                      f"envoyée à {synthese.diffuser_hebdo(cx, semaine)} abonné(s).")
+        except Exception as e:   # un envoi impossible ne doit pas faire échouer la collecte
+            print(f"[erreur] Envoi des synthèses : {e}")
         try:   # une fois par semaine : sources proposées pour les zones peu couvertes, à valider par un admin
             chrono = time.monotonic()
             ajoutees = sources_ia.proposer(cx, MAINTENANT)
@@ -393,6 +415,7 @@ def main(argv=None):
             print(f"[erreur] Sources proposées par Albert : {e}")
     elif not args.hors_ligne:
         print("Synthèse Albert non faite : variable d'environnement ALBERT_API_KEY absente.")
+        base.noter_source(cx, collecte, "Synthèse Albert", False, 0, "ALBERT_API_KEY absente du .env")
     a_trier = cx.execute("SELECT COUNT(*) FROM a_trier").fetchone()[0]
     total = cx.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
     cx.close()

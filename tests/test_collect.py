@@ -236,3 +236,28 @@ def test_gzip_non_annonce_decompresse():
     rss = b'<?xml version="1.0"?><rss version="2.0"><channel><item><title>Essai</title><link>https://x.test/a</link></item></channel></rss>'
     assert collect.decompresser(gzip.compress(rss)) == rss and collect.decompresser(rss) == rss
     assert collect.lire_rss(collect.decompresser(gzip.compress(rss)), "Vie publique")[0]["titre"] == "Essai"
+
+
+# ---------- synthèse : Albert en panne ----------
+def test_synthese_reessaie_et_note_l_echec(tmp_path, monkeypatch):
+    base = collect.base
+    cx = base.ouvrir(tmp_path / "map.sqlite")
+    collecte = base.debut_collecte(cx, collect.MAINTENANT, False)
+    etat = lambda: tuple(cx.execute("SELECT statut, nb, message FROM collectes_sources").fetchone())   # noqa: E731
+    pauses, reponses = [], []
+    monkeypatch.setattr(collect.time, "sleep", pauses.append)
+
+    def generer(cx, maintenant):
+        assert etat()[0] == "erreur"   # une collecte interrompue ici reste visible dans l'administration
+        r = reponses.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    reponses[:] = [RuntimeError("HTTP 503"), [("2026-12-22", 97)]]
+    assert collect.synthetiser(cx, collecte, "Synthèse Albert", generer) == [("2026-12-22", 97)]
+    assert etat() == ("ok", 97, None) and pauses == [60]
+
+    reponses[:] = [RuntimeError("HTTP 503")] * 3
+    assert collect.synthetiser(cx, collecte, "Synthèse Albert", generer) == []
+    assert etat() == ("erreur", 0, "échec après 3 essai(s) : HTTP 503") and not reponses
